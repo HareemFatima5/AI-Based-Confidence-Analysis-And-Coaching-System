@@ -1,0 +1,98 @@
+{
+  "model_version": "indian_facial_binary_v0.1",
+  "target": "dataset binary label",
+  "class_mapping": {
+    "0": "not_confident",
+    "1": "confident"
+  },
+  "dataset": "Indian Candidate Confidence Level Estimation",
+  "n_frames": 2651,
+  "n_candidates": 20,
+  "class_counts": {
+    "0": 1714,
+    "1": 937
+  },
+  "evaluation": "StratifiedGroupKFold; all frames from a candidate kept in one fold",
+  "n_splits": 5,
+  "selected_model": "logistic_regression",
+  "models": {
+    "logistic_regression": {
+      "macro_f1": 0.6230881225905023,
+      "balanced_accuracy": 0.6317656464622439,
+      "accuracy": 0.6405130139569973
+    },
+    "extra_trees": {
+      "macro_f1": 0.4678851061510824,
+      "balanced_accuracy": 0.5014078298001641,
+      "accuracy": 0.6095812900792154
+    }
+  },
+  "confusion_matrix_labels": [
+    0,
+    1
+  ],
+  "confusion_matrix": [
+    [
+      1134,
+      580
+    ],
+    [
+      373,
+      564
+    ]
+  ],
+  "classification_report": {
+    "not_confident": {
+      "precision": 0.7524883875248839,
+      "recall": 0.661610268378063,
+      "f1-score": 0.7041291524371314,
+      "support": 1714.0
+    },
+    "confident": {
+      "precision": 0.493006993006993,
+      "recall": 0.6019210245464247,
+      "f1-score": 0.5420470927438732,
+      "support": 937.0
+    },
+    "accuracy": 0.6405130139569973,
+    "macro avg": {
+      "precision": 0.6227476902659385,
+      "recall": 0.6317656464622439,
+      "f1-score": 0.6230881225905023,
+      "support": 2651.0
+    },
+    "weighted avg": {
+      "precision": 0.6607742922162216,
+      "recall": 0.6405130139569973,
+      "f1-score": 0.646841000821672,
+      "support": 2651.0
+    }
+  },
+  "feature_columns": [
+    "gaze_offset_x",
+    "gaze_offset_y",
+    "eye_contact_proxy",
+    "pitch_deg",
+    "yaw_deg",
+    "roll_deg",
+    "mouthSmileLeft",
+    "mouthSmileRight",
+    "mouthFrownLeft",
+    "mouthFrownRight",
+    "jawOpen",
+    "browInnerUp",
+    "browDownLeft",
+    "browDownRight",
+    "browOuterUpLeft",
+    "browOuterUpRight",
+    "eyeBlinkLeft",
+    "eyeBlinkRight",
+    "eyeSquintLeft",
+    "eyeSquintRight"
+  ],
+  "limitations": [
+    "This source dataset supplies binary labels only; it cannot train low/medium/high classes.",
+    "The dataset documentation says labels were assigned from facial expression, face direction, and eye movement cues, so this is feasibility evidence rather than independent ground truth.",
+    "Evaluation holds out candidate identities; it is still a small dataset with 21 candidates."
+  ]
+}
