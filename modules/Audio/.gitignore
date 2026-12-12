@@ -1,0 +1,10 @@
+# Dataset files and labels: provider terms say non-commercial use only, no re-hosting or redistribution
+data/
+reports/dataset_inspection/dataset_master_table.csv
+reports/dataset_inspection/missing_wav_files.csv
+reports/evaluation/test_predictions.csv
+reports/evaluation/test_worst_errors.csv
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+.pytest_cache/

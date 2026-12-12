@@ -1,0 +1,125 @@
+{
+  "created_utc": "2026-12-12T08:37:20+00:00",
+  "model_name": "gradient_boosting",
+  "model_file": "audio_model.joblib",
+  "target": "rating_mean",
+  "target_description": "mean of the valid rater scores: 1=low, 2=medium, 3=high perceived confidence (0=not sure ignored)",
+  "target_range": [
+    1.0,
+    3.0
+  ],
+  "features": [
+    "f0_std_semitones",
+    "energy_std_db",
+    "voiced_ratio_active",
+    "pause_ratio",
+    "pause_mean_s",
+    "syllable_rate_proxy_per_s",
+    "speech_span_s",
+    "speech_rate_wpm",
+    "fillers_per_min",
+    "f0_mean_hz",
+    "f0_range_hz",
+    "voiced_ratio"
+  ],
+  "feature_ranges_train": {
+    "f0_std_semitones": [
+      0.4959984560689882,
+      7.345312499834272
+    ],
+    "energy_std_db": [
+      4.478149890899658,
+      8.416450500488281
+    ],
+    "voiced_ratio_active": [
+      0.1830985915492957,
+      0.977116704805492
+    ],
+    "pause_ratio": [
+      0.0,
+      0.5242494226327945
+    ],
+    "pause_mean_s": [
+      0.0,
+      1.41
+    ],
+    "syllable_rate_proxy_per_s": [
+      1.744186046511628,
+      5.762711864406779
+    ],
+    "speech_span_s": [
+      1.24,
+      13.99
+    ],
+    "speech_rate_wpm": [
+      64.51612903225806,
+      502.994011976048
+    ],
+    "fillers_per_min": [
+      0.0,
+      41.95804195804196
+    ],
+    "f0_mean_hz": [
+      80.16358365243252,
+      374.3305310310493
+    ],
+    "f0_range_hz": [
+      14.233274025508509,
+      289.23067006395365
+    ],
+    "voiced_ratio": [
+      0.1473158551810237,
+      0.8891786179921773
+    ]
+  },
+  "training_rows": 201,
+  "training_groups": 142,
+  "seed": 42,
+  "cv": {
+    "n_folds": 5,
+    "best_cv_MAE": 0.307083647723409,
+    "best_cv_RMSE": 0.39091779304067303,
+    "best_cv_pearson_r": 0.4680373986068731,
+    "mean_baseline_cv_MAE": 0.35260839951381817,
+    "source_mean_baseline_cv_MAE": 0.324933282261467
+  },
+  "beats_mean_baseline_in_cv": true,
+  "beats_source_mean_baseline_in_cv": true,
+  "validity": {
+    "label_meaning_confirmed": true,
+    "status": "failed_test_evaluation",
+    "test_check": {
+      "model_MAE": 0.33801312061142663,
+      "mean_baseline_MAE": 0.36095165199642804,
+      "source_mean_baseline_MAE": 0.2991968780900191,
+      "n_test": 52,
+      "passed": false
+    }
+  },
+  "audio_settings": {
+    "TARGET_SR": 16000,
+    "MIN_DURATION_S": 1.0,
+    "FRAME_LENGTH": 400,
+    "HOP_LENGTH": 160,
+    "PITCH_FMIN_HZ": 65.0,
+    "PITCH_FMAX_HZ": 450.0,
+    "PITCH_FRAME_LENGTH": 1024,
+    "MIN_VOICED_FRAMES": 20,
+    "SPEECH_TOP_DB": 25.0,
+    "MIN_PAUSE_S": 0.2,
+    "WHISPER_MODEL": "base.en"
+  },
+  "versions": {
+    "python": "3.13.18",
+    "numpy": "2.4.6",
+    "pandas": "2.2.3",
+    "scikit-learn": "1.6.1",
+    "scipy": "1.16.3",
+    "librosa": "0.11.0",
+    "soundfile": "0.14.0"
+  },
+  "training_audio_duration_range_s": [
+    3.11,
+    14.93
+  ]
+}

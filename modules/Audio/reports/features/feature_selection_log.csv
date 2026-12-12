@@ -1,0 +1,23 @@
+feature,decision,reason
+duration_s,dropped,"policy: set by how the clips were cut, not by speaker behaviour"
+active_speech_s,dropped,"policy: raw duration, grows with clip length"
+energy_mean_db,dropped,policy: depends on microphone gain and distance (recording-source shortcut risk)
+pause_count,dropped,"policy: raw count, grows with clip length (pauses_per_min is used instead)"
+pause_total_s,dropped,"policy: raw duration, grows with clip length (pause_ratio is used instead)"
+word_count,dropped,"policy: raw count, grows with clip length (speech_rate_wpm is used instead)"
+filler_count,dropped,"policy: raw count, grows with clip length (fillers_per_min is used instead)"
+f0_std_semitones,kept,missing 0%
+energy_std_db,kept,missing 0%
+voiced_ratio_active,kept,missing 0%
+pause_ratio,kept,missing 0%
+pauses_per_min,dropped,|Spearman|=0.90 with kept feature pause_ratio
+pause_mean_s,kept,missing 0%
+pause_max_s,dropped,|Spearman|=0.96 with kept feature pause_mean_s
+syllable_rate_proxy_per_s,kept,missing 0%
+speech_span_s,kept,missing 0%
+speech_rate_wpm,kept,missing 0%
+fillers_per_min,kept,missing 0%
+f0_mean_hz,kept,missing 0%
+f0_range_hz,kept,missing 0%
+f0_std_hz,dropped,|Spearman|=0.97 with kept feature f0_range_hz
+voiced_ratio,kept,missing 0%
