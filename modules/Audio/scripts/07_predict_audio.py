@@ -1,4 +1,4 @@
-"""Milestone 7: predict from ONE new audio file (no training happens here).
+r"""Milestone 7: predict from ONE new audio file (no training happens here).
 
 Run from the project root:
     python scripts/07_predict_audio.py path\to\recording.wav

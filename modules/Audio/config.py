@@ -1,5 +1,6 @@
 """Central settings for the audio module. Edit paths and constants here only.
 
+Milestone 1 settings are unchanged; Milestones 2-7 add the lines below them.
 """
 from pathlib import Path
 

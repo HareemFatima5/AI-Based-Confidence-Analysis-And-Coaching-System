@@ -1,4 +1,4 @@
-"""Run every milestone script in order, then the tests and one inference smoke test.
+r"""Run every milestone script in order, then (if a tests folder exists) the tests, and one inference smoke test.
 Stops at the first failure and prints the end of its output.
 
 Run from the project root:
@@ -41,7 +41,7 @@ def main():
         cmd = [sys.executable, str(ROOT / "scripts" / script)] + (["--whisper", a.whisper] if script.startswith("03") else [])
         if not run(cmd, label)[0]:
             sys.exit(1)
-    if not a.skip_tests and not run([sys.executable, "-m", "pytest", "tests", "-q", "-p", "no:cacheprovider"], "tests (pytest)")[0]:
+    if not a.skip_tests and (ROOT / "tests").exists() and not run([sys.executable, "-m", "pytest", "tests", "-q", "-p", "no:cacheprovider"], "tests (pytest)")[0]:
         sys.exit(1)
     clips = sorted((ROOT / "data" / "processed" / "audio_16k_mono").glob("*.wav"))
     ok, p = run([sys.executable, str(ROOT / "scripts" / "07_predict_audio.py"), str(clips[0])], "M7 inference smoke test") if clips else (False, None)

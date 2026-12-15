@@ -8,3 +8,7 @@ reports/evaluation/test_worst_errors.csv
 __pycache__/
 .ipynb_checkpoints/
 .pytest_cache/
+
+# transcripts and filler-check sheets are derived from the provider data
+reports/features/transcripts.csv
+reports/features/filler_check/

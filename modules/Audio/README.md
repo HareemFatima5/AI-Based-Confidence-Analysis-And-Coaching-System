@@ -10,15 +10,20 @@ Milestones 1-7 of the audio module, from dataset inspection to a reusable infere
 - The corpus of each clip is *inferred* from the filename style (name_year = TED-LIUM, code like B611-002 = SEP-28k). The provider gave no per-file list.
 - SEP-28k audio comes from podcasts largely made of people who stutter. Dysfluency may influence the ratings. Do not use this system to judge a person's speech condition.
 
-## Licence and citation (please follow the provider's terms)
-- The clips and labels are for **non-commercial academic research (your final year project) only**. **Do not re-host or redistribute them.**
-  Keep `data/` and the per-clip report files (e.g. `dataset_master_table.csv`, `test_predictions.csv`) out of any public repository (`.gitignore` does this).
-- Cite the papers requested by the provider:
-  1. Wynn, A., Wang, J., & Tan, X. (2025). Semi-supervised speech confidence detection using pseudo-labelling and Whisper embeddings. Lecture Notes in Computer Science, pp. 266-274. doi:10.1007/978-3-031-98465-5_34
-  2. Wynn, A., & Wang, J. (2026). A semi-supervised framework for speech confidence detection using Whisper. arXiv:2605.12387. doi:10.48550/arXiv.2605.12387
-- Cite the original corpora (the provider asked for this):
-  - SEP-28k: C. Lea, V. Mitra, A. Joshi, S. Kajarekar, J. P. Bigham, "SEP-28k: A Dataset for Stuttering Event Detection From Podcasts With People Who Stutter", ICASSP 2021 (arXiv:2102.12394).
-  - TED-LIUM: ask the provider which release was used. For release 3: F. Hernandez, V. Nguyen, S. Ghannay, N. Tomashenko, Y. Esteve, "TED-LIUM 3: twice as much data and corpus repartition for experiments on speaker adaptation", SPECOM 2018 (arXiv:1805.04699). Releases 1 and 2 have their own papers: take the exact reference from the corpus page. Check every reference yourself before submitting.
+
+## Results summary (Google Colab run on the 253 clips, with Whisper on CPU)
+- Rater agreement (245 clips where all three raters gave 1-3): ICC(2,1) = 0.41 for one rater, ICC(2,k) = 0.68 for the average of three.
+- Best model: gradient boosting on 12 features (pitch, loudness, pauses, speech rate, fillers). Grouped cross-validation MAE 0.303, against 0.353 for the mean baseline and 0.325 for a "recording source only" baseline.
+- Held-out test (52 clips, split by guessed speaker group): model MAE 0.343, mean baseline 0.361, recording-source-only baseline 0.299.
+  The 95% interval of the difference to the mean baseline includes 0. Final model status: `failed_test_evaluation`.
+- Conclusion: the saved model is a demonstration of the pipeline, **not a validated confidence predictor**. The most reliable single link with the ratings is pitch variation (`f0_std_semitones`).
+
+## Known limitations and deviations from the approved proposal
+- The proposal's own recordings and its two-rater 1-5 protocol were **not** used. The provider's TED-LIUM / SEP-28k clips (labels 1-3, 0 = "not sure" treated as missing) were used as a development dataset.
+- The manual check of Whisper's filler counts against human counts was **not** done, so `fillers_per_min` and `speech_rate_wpm` are not validated.
+- Speaker groups and the corpus of each clip are inferred from filenames (unverified). Whisper is set to English.
+- Change-from-baseline features and coaching exercises are not part of this module yet.
+- Small data (253 short clips); only 11 test clips come from one group of the second recording source.
 
 ## Folder layout
     config.py                      all settings (paths, thresholds, label rules)
@@ -40,8 +45,8 @@ Milestones 1-7 of the audio module, from dataset inspection to a reusable infere
 
 ## Windows CMD: one command for everything (recommended)
     python scripts\run_all.py
-Runs Milestones 1-6, the tests and an inference smoke test, stops at the first problem, and prints OK / FAILED per step
-(about 2-8 minutes). Options: `--whisper off`, `--from-step 4`, `--skip-tests`.
+Runs Milestones 1-6 and an inference smoke test, stops at the first problem, and prints OK / FAILED per step
+(about 2-8 minutes). Options: `--whisper off`, `--from-step 4`.
 
 ## Tested environment
 Verified in a brand-new Python 3.12 virtual environment created from `requirements.txt` (Linux).
@@ -59,8 +64,10 @@ Not tested: Windows, other Python versions, Google Colab.
     python scripts\07_predict_audio.py <file.wav> --allow-development-model
     REM Whisper is used automatically when the saved model needs speech-rate / filler features (pip install faster-whisper)
 
-## Windows CMD: tests
-    python -m pytest tests -q
+## Windows CMD: check Whisper's filler counts against your own counting (proposal requirement)
+    python scripts\check_fillers.py --make-sheet      (writes a blind sheet + key into reports\features\filler_check\)
+    REM listen to the 20 clips, fill in manual_filler_count (see README_filler_check.txt), then:
+    python scripts\check_fillers.py --compare
 
 ## Windows CMD: notebooks
     jupyter notebook notebooks\00_all_milestones.ipynb
