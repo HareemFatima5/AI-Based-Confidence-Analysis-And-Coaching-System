@@ -1,7 +1,0 @@
-mediapipe
-opencv-python-headless
-numpy
-pandas
-pyyaml
-scikit-learn
-joblib

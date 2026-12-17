@@ -1,0 +1,14 @@
+{
+  "code_commit": "ea824a57eea3e33a15519b4d19bb684cab6c248a",
+  "config_version": "1.0",
+  "module_version": "posture_v0.1",
+  "date": "2026-12-08T22:19:28",
+  "python": "3.14.3",
+  "numpy": "2.4.4",
+  "pandas": "3.0.1",
+  "scikit_learn": "1.8.0",
+  "seed": 42,
+  "script": "13_build_own_dataset.py",
+  "n_videos": 5,
+  "diarization_device": "cpu"
+}

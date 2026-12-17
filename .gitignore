@@ -6,3 +6,8 @@ __pycache__/
 node_modules/
 frontend/dist/
 *.pem
+
+# Private user recordings and per-session prediction artifacts
+private_uploads/
+modules/fusion/outputs/web/
+.venv*/

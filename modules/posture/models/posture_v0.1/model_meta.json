@@ -1,6 +1,10 @@
 {
   "name": "posture_v0.1",
   "model_type": "RandomForestClassifier",
+  "pipeline": [
+    "median imputation",
+    "random forest classification"
+  ],
   "feature_set": "upper_body",
   "features": [
     "eye_shoulder_y_ratio",
@@ -17,11 +21,20 @@
     "Low",
     "Neutral"
   ],
-  "output": "probability of Confident",
+  "output": "class probabilities for Low, Neutral and Confident",
   "positive_class": "Confident",
   "trained_on": "ConfiDetect posture table",
   "n_training_rows": 5949,
+  "class_counts": {
+    "Confident": 3132,
+    "Neutral": 1662,
+    "Low": 1155
+  },
   "wrap_head_tilt": true,
   "seed": 42,
-  "use": "feasibility only, never used to judge the final system"
+  "evaluation": {
+    "method": "blocked row-level cross-validation",
+    "participant_independent": false
+  },
+  "intended_use": "posture specialist feasibility model; not a standalone human confidence estimator"
 }

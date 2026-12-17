@@ -1,0 +1,306 @@
+{
+  "version": "facial_posture_fusion_v0.1",
+  "target": "Low / Neutral / Confident",
+  "label_source": "D:\\FYP Project Code\\AI-Based-Confidence-Analysis-And-Coaching-System\\ratings.csv",
+  "video_match_key": "participant code in video filename",
+  "n_rated_participants": 5,
+  "n_aligned_windows": 351,
+  "participant_label_counts": {
+    "Low": 1,
+    "Neutral": 3,
+    "Confident": 1
+  },
+  "models": {
+    "posture": {
+      "name": "posture",
+      "features": [
+        "shoulder_instability",
+        "shoulder_tilt_deg",
+        "torso_lean_deg",
+        "movement_speed",
+        "head_height_ratio",
+        "head_motion",
+        "head_tilt_abs",
+        "nose_offset_abs",
+        "eye_shoulder_ratio_mean",
+        "eye_shoulder_ratio_std",
+        "cd_p_low",
+        "cd_p_neutral",
+        "cd_p_confident"
+      ],
+      "n_windows": 351,
+      "n_participants": 5,
+      "participant_label_counts": {
+        "Low": 1,
+        "Neutral": 3,
+        "Confident": 1
+      },
+      "validation": "leave-one-participant-out",
+      "folds": [
+        {
+          "held_out": [
+            "P01"
+          ],
+          "status": "skipped_missing_training_class",
+          "training_classes": [
+            "Confident",
+            "Neutral"
+          ]
+        },
+        {
+          "held_out": [
+            "P02"
+          ],
+          "status": "predicted"
+        },
+        {
+          "held_out": [
+            "P03"
+          ],
+          "status": "skipped_missing_training_class",
+          "training_classes": [
+            "Low",
+            "Neutral"
+          ]
+        },
+        {
+          "held_out": [
+            "P04"
+          ],
+          "status": "predicted"
+        },
+        {
+          "held_out": [
+            "P05"
+          ],
+          "status": "predicted"
+        }
+      ],
+      "all_participant_folds_trainable": false,
+      "status": "exploratory_only",
+      "macro_f1": null,
+      "note": "A complete three-class participant-held-out score is not valid: at least one held-out fold has no Low or Confident examples in training."
+    },
+    "facial": {
+      "name": "facial",
+      "features": [
+        "face_detection_rate",
+        "gaze_offset_x_mean",
+        "gaze_offset_x_std",
+        "gaze_offset_y_mean",
+        "gaze_offset_y_std",
+        "eye_contact_ratio",
+        "yaw_mean_deg",
+        "yaw_std_deg",
+        "yaw_range_deg",
+        "pitch_mean_deg",
+        "pitch_std_deg",
+        "pitch_range_deg",
+        "roll_mean_deg",
+        "roll_std_deg",
+        "roll_range_deg",
+        "mouthSmileLeft_mean",
+        "mouthSmileLeft_std",
+        "mouthSmileRight_mean",
+        "mouthSmileRight_std",
+        "mouthFrownLeft_mean",
+        "mouthFrownLeft_std",
+        "mouthFrownRight_mean",
+        "mouthFrownRight_std",
+        "jawOpen_mean",
+        "jawOpen_std",
+        "browInnerUp_mean",
+        "browInnerUp_std",
+        "browDownLeft_mean",
+        "browDownLeft_std",
+        "browDownRight_mean",
+        "browDownRight_std",
+        "browOuterUpLeft_mean",
+        "browOuterUpLeft_std",
+        "browOuterUpRight_mean",
+        "browOuterUpRight_std",
+        "eyeBlinkLeft_mean",
+        "eyeBlinkLeft_std",
+        "eyeBlinkRight_mean",
+        "eyeBlinkRight_std",
+        "eyeSquintLeft_mean",
+        "eyeSquintLeft_std",
+        "eyeSquintRight_mean",
+        "eyeSquintRight_std",
+        "gaze_variability",
+        "gaze_stability",
+        "head_motion_speed_deg_s"
+      ],
+      "n_windows": 351,
+      "n_participants": 5,
+      "participant_label_counts": {
+        "Low": 1,
+        "Neutral": 3,
+        "Confident": 1
+      },
+      "validation": "leave-one-participant-out",
+      "folds": [
+        {
+          "held_out": [
+            "P01"
+          ],
+          "status": "skipped_missing_training_class",
+          "training_classes": [
+            "Confident",
+            "Neutral"
+          ]
+        },
+        {
+          "held_out": [
+            "P02"
+          ],
+          "status": "predicted"
+        },
+        {
+          "held_out": [
+            "P03"
+          ],
+          "status": "skipped_missing_training_class",
+          "training_classes": [
+            "Low",
+            "Neutral"
+          ]
+        },
+        {
+          "held_out": [
+            "P04"
+          ],
+          "status": "predicted"
+        },
+        {
+          "held_out": [
+            "P05"
+          ],
+          "status": "predicted"
+        }
+      ],
+      "all_participant_folds_trainable": false,
+      "status": "exploratory_only",
+      "macro_f1": null,
+      "note": "A complete three-class participant-held-out score is not valid: at least one held-out fold has no Low or Confident examples in training."
+    },
+    "fusion": {
+      "name": "fusion",
+      "features": [
+        "shoulder_instability",
+        "shoulder_tilt_deg",
+        "torso_lean_deg",
+        "movement_speed",
+        "head_height_ratio",
+        "head_motion",
+        "head_tilt_abs",
+        "nose_offset_abs",
+        "eye_shoulder_ratio_mean",
+        "eye_shoulder_ratio_std",
+        "cd_p_low",
+        "cd_p_neutral",
+        "cd_p_confident",
+        "face_detection_rate",
+        "gaze_offset_x_mean",
+        "gaze_offset_x_std",
+        "gaze_offset_y_mean",
+        "gaze_offset_y_std",
+        "eye_contact_ratio",
+        "yaw_mean_deg",
+        "yaw_std_deg",
+        "yaw_range_deg",
+        "pitch_mean_deg",
+        "pitch_std_deg",
+        "pitch_range_deg",
+        "roll_mean_deg",
+        "roll_std_deg",
+        "roll_range_deg",
+        "mouthSmileLeft_mean",
+        "mouthSmileLeft_std",
+        "mouthSmileRight_mean",
+        "mouthSmileRight_std",
+        "mouthFrownLeft_mean",
+        "mouthFrownLeft_std",
+        "mouthFrownRight_mean",
+        "mouthFrownRight_std",
+        "jawOpen_mean",
+        "jawOpen_std",
+        "browInnerUp_mean",
+        "browInnerUp_std",
+        "browDownLeft_mean",
+        "browDownLeft_std",
+        "browDownRight_mean",
+        "browDownRight_std",
+        "browOuterUpLeft_mean",
+        "browOuterUpLeft_std",
+        "browOuterUpRight_mean",
+        "browOuterUpRight_std",
+        "eyeBlinkLeft_mean",
+        "eyeBlinkLeft_std",
+        "eyeBlinkRight_mean",
+        "eyeBlinkRight_std",
+        "eyeSquintLeft_mean",
+        "eyeSquintLeft_std",
+        "eyeSquintRight_mean",
+        "eyeSquintRight_std",
+        "gaze_variability",
+        "gaze_stability",
+        "head_motion_speed_deg_s"
+      ],
+      "n_windows": 351,
+      "n_participants": 5,
+      "participant_label_counts": {
+        "Low": 1,
+        "Neutral": 3,
+        "Confident": 1
+      },
+      "validation": "leave-one-participant-out",
+      "folds": [
+        {
+          "held_out": [
+            "P01"
+          ],
+          "status": "skipped_missing_training_class",
+          "training_classes": [
+            "Confident",
+            "Neutral"
+          ]
+        },
+        {
+          "held_out": [
+            "P02"
+          ],
+          "status": "predicted"
+        },
+        {
+          "held_out": [
+            "P03"
+          ],
+          "status": "skipped_missing_training_class",
+          "training_classes": [
+            "Low",
+            "Neutral"
+          ]
+        },
+        {
+          "held_out": [
+            "P04"
+          ],
+          "status": "predicted"
+        },
+        {
+          "held_out": [
+            "P05"
+          ],
+          "status": "predicted"
+        }
+      ],
+      "all_participant_folds_trainable": false,
+      "status": "exploratory_only",
+      "macro_f1": null,
+      "note": "A complete three-class participant-held-out score is not valid: at least one held-out fold has no Low or Confident examples in training."
+    }
+  },
+  "final_models_fit_on_all_available_data": true,
+  "evaluation_warning": "Current ratings have fewer than two participants in at least one class; some leave-one-participant-out folds cannot train all three classes. Do not interpret this as validated performance."
+}

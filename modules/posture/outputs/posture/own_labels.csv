@@ -1,0 +1,6 @@
+participant,reviewer_1,reviewer_2,reviewer_3,final_label,agreement,included,participant_speaks,speakers,note
+P01,Low,Low,Neutral,Low,majority,True,more,,
+P02,Confident,Low,Neutral,Neutral,all_differ,True,more,,
+P03,Confident,Confident,Confident,Confident,unanimous,True,more,,
+P04,Neutral,Neutral,Neutral,Neutral,unanimous,True,more,,
+P05,Neutral,Neutral,Neutral,Neutral,unanimous,True,more,,

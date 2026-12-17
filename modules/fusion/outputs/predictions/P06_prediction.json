@@ -1,0 +1,28 @@
+{
+  "participant": "P06",
+  "video": "D:\\FYP Project Code\\AI-Based-Confidence-Analysis-And-Coaching-System\\Own Data\\P06_Interview.mp4",
+  "prediction": "High",
+  "final_level": "High",
+  "confidence_score": 0.654396991722079,
+  "score_type": "Logistic Regression class probability",
+  "prediction_scores": {
+    "Low": 0.2644919059248931,
+    "Medium": 0.081111102353028,
+    "High": 0.654396991722079
+  },
+  "windows_total": 55,
+  "windows_scored": 55,
+  "facial_frames_detected": 2838,
+  "facial_frames_sampled": 2838,
+  "fusion_method": "Logistic Regression trained on participant-level six-score rows",
+  "face_weight": 0.5,
+  "posture_weight": 0.5,
+  "facial_model_classes": {
+    "0": "not_confident",
+    "1": "confident"
+  },
+  "posture_model": "posture_v0.1",
+  "posture_training_data": "ConfiDetect posture table",
+  "note": "The facial model is binary; its not-confident probability is split equally between Low and Medium to form the six input scores. The ConfiDetect posture model predicts posture-rule labels; its evaluation is row-blocked and not participant-independent. The fusion model has only five own-data participants and is exploratory.",
+  "window_output_csv": "D:\\FYP Project Code\\AI-Based-Confidence-Analysis-And-Coaching-System\\modules\\fusion\\outputs\\predictions\\P06_windows.csv"
+}

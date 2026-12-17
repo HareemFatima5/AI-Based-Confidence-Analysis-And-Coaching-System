@@ -1,0 +1,6 @@
+identity,expression,tolerance,n_valid,n_missing,mean_abs_error,max_abs_error,share_within_tolerance,holds,holds_approximately,expected
+body_lean_x,shoulder_center_x - hip_center_x,1e-05,5949,0,5.270815276375799e-17,1.5439038936193583e-16,1.0,True,True,exact
+shoulder_slope,shoulder_y_diff,1e-05,5949,0,0.0,0.0,1.0,True,True,exact
+eye_distance_ratio,eye_distance / shoulder_span,1e-05,5949,0,8.401497032299306e-17,3.885780586188048e-16,1.0,True,True,exact
+spine_angle,"90 + degrees(atan2(body_lean_x, hip_shoulder_y_diff))",0.05,5949,0,5.692463739506871e-15,2.842170943040401e-14,1.0,True,True,exact
+wrist_shoulder_ratio,wrist_distance_x / shoulder_span,0.02,5949,0,0.0064509930317457565,0.13261402663360622,0.9196503614052782,,True,approximate

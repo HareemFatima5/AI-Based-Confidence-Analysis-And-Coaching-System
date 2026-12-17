@@ -1,14 +1,23 @@
-"""Milestone 7 - audio inference.
+"""
+Milestone 7 - Audio Confidence Inference.
 
-predict_audio(path) never retrains anything and never raises for bad input:
-it always returns a dictionary with status, prediction (or None), features and warnings.
+ConfiCoach: AI-Based Confidence Analysis and Coaching System.
+
+This module:
+- Loads the existing trained audio model.
+- Uses the same preprocessing and features as training.
+- Detects out-of-training-range features.
+- Preserves actual measured feature values.
+- Distinguishes experimental and usable predictions.
+- Does not retrain or modify the saved model.
 
 Status values:
-  "ok"             prediction produced by a model that passed its checks
-  "development"    prediction produced, but the model did NOT pass its checks (not "usable"): not a reliable score
-  "no_prediction"  features were extracted but NO prediction is returned (see `reason`)
-  "error"          the input could not be used (see `errors`)
+    ok             : Model passed its saved validation checks.
+    development    : Experimental prediction only.
+    no_prediction  : Features available, but prediction withheld.
+    error          : Input or processing error.
 """
+
 import json
 from pathlib import Path
 
@@ -18,159 +27,958 @@ import pandas as pd
 import sklearn
 
 import config as cfg
-from confidence_audio.features import ACOUSTIC_FEATURES, TRANSCRIPT_FEATURES, extract_acoustic_features, load_whisper, transcribe_array, transcript_features
-from confidence_audio.preprocessing import SUPPORTED_EXTENSIONS, check_quality, to_mono_16k
 
-_WHISPER_CACHE = {}   # the Whisper model is loaded once and reused
+from confidence_audio.features import (
+    ACOUSTIC_FEATURES,
+    TRANSCRIPT_FEATURES,
+    extract_acoustic_features,
+    load_whisper,
+    transcribe_array,
+    transcript_features,
+)
+
+from confidence_audio.preprocessing import (
+    SUPPORTED_EXTENSIONS,
+    check_quality,
+    to_mono_16k,
+)
+
+
+# ============================================================
+# 1. WHISPER CACHE
+# ============================================================
+
+_WHISPER_CACHE = {}
 
 
 def _get_whisper():
-    if "model" in _WHISPER_CACHE:
-        return _WHISPER_CACHE["model"], _WHISPER_CACHE["status"]
-    m, status = load_whisper()
-    if m is not None:
-        _WHISPER_CACHE.update(model=m, status=status)
-    return m, status
+    """Load Whisper once and reuse it."""
 
+    if "model" in _WHISPER_CACHE:
+        return (
+            _WHISPER_CACHE["model"],
+            _WHISPER_CACHE["status"],
+        )
+
+    model, status = load_whisper()
+
+    if model is not None:
+        _WHISPER_CACHE.update(
+            model=model,
+            status=status,
+        )
+
+    return model, status
+
+
+# ============================================================
+# 2. MODEL STATUS EXPLANATIONS
+# ============================================================
 
 STATUS_EXPLANATION = {
-    "candidate_passed_cv_test_pending": "it passed cross-validation but has not been confirmed on the test split yet (run Milestone 6)",
-    "failed_test_evaluation": "it did not beat the baselines on the held-out test split",
-    "not_better_than_baseline": "it did not beat the simple baselines in cross-validation",
-    "development_only_label_meaning_unconfirmed": "the meaning of the labels is not confirmed",
+    "candidate_passed_cv_test_pending": (
+        "The model passed cross-validation but has not "
+        "been confirmed on the held-out test split."
+    ),
+
+    "failed_test_evaluation": (
+        "The model did not outperform the required "
+        "baselines on the held-out test split."
+    ),
+
+    "not_better_than_baseline": (
+        "The model did not outperform the simple "
+        "baselines during cross-validation."
+    ),
+
+    "development_only_label_meaning_unconfirmed": (
+        "The meaning of the confidence labels "
+        "has not been confirmed."
+    ),
 }
 
-SCALE_NOTE = "estimated mean rater score: 1=low, 2=medium, 3=high perceived confidence; a regression estimate, not a probability"
+
+SCALE_NOTE = (
+    "Estimated mean rater score: "
+    "1=Low, 2=Medium, 3=High perceived confidence. "
+    "This is a regression estimate, not a probability."
+)
 
 
-def _result(status, **kw):
-    base = {"status": status, "prediction": None, "prediction_raw": None, "prediction_scale": SCALE_NOTE,
-            "reason": None, "features": {}, "warnings": [], "errors": [], "model": None, "uncertainty": None}
-    base.update(kw)
+# ============================================================
+# 3. STANDARD RESULT STRUCTURE
+# ============================================================
+
+def _result(status, **kwargs):
+    """Return a consistent result dictionary."""
+
+    base = {
+        "status": status,
+        "prediction": None,
+        "prediction_raw": None,
+        "prediction_scale": SCALE_NOTE,
+
+        "reason": None,
+
+        "features": {},
+        "warnings": [],
+        "errors": [],
+
+        "model": None,
+        "uncertainty": None,
+
+        # Additional integration fields
+        "model_validated": False,
+        "experimental": False,
+        "eligible_for_validated_fusion": False,
+
+        # Additional diagnostic fields
+        "out_of_range_features": [],
+        "missing_features": [],
+        "warning_summary": {},
+        "audio_duration_s": None,
+    }
+
+    base.update(kwargs)
+
+    # Remove exact duplicate warnings.
+    base["warnings"] = list(
+        dict.fromkeys(base["warnings"])
+    )
+
+    base["warning_summary"] = {
+        "total_warnings": len(base["warnings"]),
+        "out_of_range_count": len(
+            base["out_of_range_features"]
+        ),
+        "missing_feature_count": len(
+            base["missing_features"]
+        ),
+        "experimental_prediction": base["experimental"],
+    }
+
     return base
 
 
+# ============================================================
+# 4. CLEAN FEATURE VALUES
+# ============================================================
+
+def _clean_features(features):
+    """
+    Convert feature values into JSON-compatible numbers.
+
+    Missing or non-finite values are returned as None.
+    Actual finite measurements are not modified.
+    """
+
+    clean = {}
+
+    for name, value in features.items():
+
+        try:
+            if value is None:
+                clean[name] = None
+                continue
+
+            numeric_value = float(value)
+
+            if not np.isfinite(numeric_value):
+                clean[name] = None
+            else:
+                clean[name] = numeric_value
+
+        except (TypeError, ValueError, OverflowError):
+            clean[name] = None
+
+    return clean
+
+
+# ============================================================
+# 5. LOAD EXISTING MODEL ARTIFACTS
+# ============================================================
+
 def load_artifacts(model_dir=None):
-    """Returns (model, config_dict, problem_message_or_None)."""
-    mp = Path(model_dir) / cfg.MODEL_PATH.name if model_dir else cfg.MODEL_PATH
-    cp = Path(model_dir) / cfg.MODEL_CONFIG_PATH.name if model_dir else cfg.MODEL_CONFIG_PATH
-    if not mp.exists() or not cp.exists():
-        return None, None, f"model artifacts not found ({mp.name}, {cp.name}). Run Milestone 5 first."
-    try:
-        return joblib.load(mp), json.loads(cp.read_text()), None
-    except Exception as e:
-        return None, None, f"model artifacts could not be loaded: {type(e).__name__}: {str(e)[:100]}"
-
-
-def predict_audio(path, model_dir=None, allow_development_model=False, use_whisper=None):
     """
-    path: audio file (.wav .flac .ogg .mp3).
-    allow_development_model: if the saved model is development-only (label meaning unconfirmed or
-        not better than the baselines), still return its number, clearly marked. Default: do NOT.
-    use_whisper: None (default) = use Whisper automatically if the saved model needs transcript features
-        (speech rate, fillers); True/False forces it on/off. Needs faster-whisper and the model download.
+    Load the trained model and its configuration.
+
+    Returns:
+        model, configuration, error_message
     """
-    warnings, p = [], Path(str(path))
 
-    # ---- 1. validate the input file
-    if not p.exists() or not p.is_file():
-        return _result("error", errors=[f"file not found: {p}"])
-    if p.suffix.lower() not in SUPPORTED_EXTENSIONS:
-        return _result("error", errors=[f"unsupported file type '{p.suffix}'. Use one of {sorted(SUPPORTED_EXTENSIONS)}"])
-    if p.stat().st_size == 0:
-        return _result("error", errors=["file is empty (0 bytes)"])
+    if model_dir:
+        model_path = (
+            Path(model_dir) / cfg.MODEL_PATH.name
+        )
 
-    # ---- 2. same preprocessing as training: mono, 16 kHz
+        config_path = (
+            Path(model_dir) / cfg.MODEL_CONFIG_PATH.name
+        )
+
+    else:
+        model_path = cfg.MODEL_PATH
+        config_path = cfg.MODEL_CONFIG_PATH
+
+    if not model_path.exists():
+        return (
+            None,
+            None,
+            f"Model file not found: {model_path}",
+        )
+
+    if not config_path.exists():
+        return (
+            None,
+            None,
+            f"Model configuration not found: {config_path}",
+        )
+
     try:
-        y, orig_sr, n_ch = to_mono_16k(p)
-    except Exception as e:
-        return _result("error", errors=[f"audio could not be read (corrupted or unsupported): {type(e).__name__}: {str(e)[:100]}"])
-    reason, qwarns = check_quality(y, cfg.TARGET_SR)
-    if reason:
-        return _result("error", errors=[f"recording rejected: {reason}"])
-    warnings += qwarns
-    if orig_sr != cfg.TARGET_SR or n_ch != 1:
-        warnings.append(f"converted from {orig_sr} Hz / {n_ch} channel(s) to {cfg.TARGET_SR} Hz mono, like the training data")
+        model_config = json.loads(
+            config_path.read_text(encoding="utf-8")
+        )
 
-    # ---- 3. model artifacts (we need to know which features the model uses)
-    model, mc, problem = load_artifacts(model_dir)
-    needs_transcript = bool(mc) and any(f in TRANSCRIPT_FEATURES for f in mc["features"])
+        required_keys = [
+            "features",
+            "model_name",
+            "validity",
+            "feature_ranges_train",
+            "training_audio_duration_range_s",
+            "target_range",
+        ]
+
+        missing_keys = [
+            key
+            for key in required_keys
+            if key not in model_config
+        ]
+
+        if missing_keys:
+            return (
+                None,
+                None,
+                "Model configuration is incomplete: "
+                + ", ".join(missing_keys),
+            )
+
+        model = joblib.load(model_path)
+
+        return model, model_config, None
+
+    except Exception as exc:
+        return (
+            None,
+            None,
+            "Model artifacts could not be loaded: "
+            f"{type(exc).__name__}: {str(exc)[:150]}",
+        )
+
+
+# ============================================================
+# 6. MODEL INFORMATION
+# ============================================================
+
+def _model_information(model_config):
+    """Extract model metadata safely."""
+
+    if not model_config:
+        return None
+
+    validity = model_config.get("validity", {})
+
+    status = validity.get("status", "unknown")
+
+    return {
+        "name": model_config.get("model_name"),
+        "status": status,
+        "created_utc": model_config.get("created_utc"),
+
+        "label_meaning_confirmed": validity.get(
+            "label_meaning_confirmed",
+            False,
+        ),
+
+        "validated": status == "usable",
+
+        "status_explanation": STATUS_EXPLANATION.get(
+            status,
+            (
+                "The model passed its saved validation checks."
+                if status == "usable"
+                else "The model has not passed validation."
+            ),
+        ),
+    }
+
+
+# ============================================================
+# 7. TRAINING RANGE CHECK
+# ============================================================
+
+def _check_feature_ranges(features, model_config):
+    """
+    Compare measured features with observed training ranges.
+
+    Important:
+    - Do not modify training ranges.
+    - Do not clip measured features.
+    - Do not replace out-of-range measurements.
+    """
+
+    warnings = []
+    out_of_range = []
+    missing_features = []
+
+    ranges = model_config.get(
+        "feature_ranges_train",
+        {},
+    )
+
+    for feature_name in model_config["features"]:
+
+        value = features.get(feature_name)
+
+        # Check missing feature.
+        if value is None:
+
+            missing_features.append(feature_name)
+
+            warnings.append(
+                f"Required feature '{feature_name}' "
+                "could not be measured."
+            )
+
+            continue
+
+        # Skip if training range is unavailable.
+        if feature_name not in ranges:
+            continue
+
+        lower, upper = ranges[feature_name]
+
+        if value < lower:
+            direction = "below"
+            difference = lower - value
+
+        elif value > upper:
+            direction = "above"
+            difference = value - upper
+
+        else:
+            continue
+
+        training_span = upper - lower
+
+        relative_difference = (
+            difference / training_span
+            if training_span > 0
+            else None
+        )
+
+        out_of_range.append({
+            "feature": feature_name,
+            "value": float(value),
+            "training_min": float(lower),
+            "training_max": float(upper),
+            "direction": direction,
+            "difference": float(difference),
+            "difference_relative_to_training_span": (
+                float(relative_difference)
+                if relative_difference is not None
+                else None
+            ),
+            "value_retained": True,
+        })
+
+        warnings.append(
+            f"Outside training range: "
+            f"{feature_name} = {value:.3g}; "
+            f"observed training range "
+            f"[{lower:.3g}, {upper:.3g}]. "
+            "Actual measured value retained."
+        )
+
+    return warnings, out_of_range, missing_features
+
+
+# ============================================================
+# 8. MAIN AUDIO PREDICTION FUNCTION
+# ============================================================
+
+def predict_audio(
+    path,
+    model_dir=None,
+    allow_development_model=False,
+    use_whisper=None,
+):
+    """
+    Extract audio features and optionally predict confidence.
+
+    Parameters
+    ----------
+    path:
+        Path to an audio recording.
+
+    model_dir:
+        Optional directory containing the trained model
+        and its configuration.
+
+    allow_development_model:
+        False: Do not return an unvalidated prediction.
+        True: Return an explicitly experimental prediction.
+
+    use_whisper:
+        None: Automatically determine whether Whisper is needed.
+        True: Enable Whisper.
+        False: Disable Whisper.
+
+    Returns
+    -------
+    dict:
+        Features, prediction, model status, warnings,
+        validation information and diagnostic details.
+    """
+
+    warnings = []
+
+    # --------------------------------------------------------
+    # STEP 1: Validate input file
+    # --------------------------------------------------------
+
+    try:
+        audio_path = Path(str(path))
+
+        if not audio_path.exists():
+            return _result(
+                "error",
+                errors=[
+                    f"Audio file not found: {audio_path}"
+                ],
+            )
+
+        if not audio_path.is_file():
+            return _result(
+                "error",
+                errors=["The supplied path is not a file."],
+            )
+
+        if (
+            audio_path.suffix.lower()
+            not in SUPPORTED_EXTENSIONS
+        ):
+            return _result(
+                "error",
+                errors=[
+                    f"Unsupported audio format: "
+                    f"{audio_path.suffix}. "
+                    f"Supported formats: "
+                    f"{sorted(SUPPORTED_EXTENSIONS)}"
+                ],
+            )
+
+        if audio_path.stat().st_size == 0:
+            return _result(
+                "error",
+                errors=["The audio file is empty."],
+            )
+
+    except Exception as exc:
+        return _result(
+            "error",
+            errors=[
+                f"Invalid audio input: {str(exc)[:150]}"
+            ],
+        )
+
+    # --------------------------------------------------------
+    # STEP 2: Preprocess audio
+    # --------------------------------------------------------
+
+    try:
+        y, original_sr, channels = to_mono_16k(
+            audio_path
+        )
+
+        quality_reason, quality_warnings = check_quality(
+            y,
+            cfg.TARGET_SR,
+        )
+
+        warnings.extend(quality_warnings)
+
+        if quality_reason:
+            return _result(
+                "error",
+                warnings=warnings,
+                errors=[
+                    f"Recording rejected: {quality_reason}"
+                ],
+            )
+
+    except Exception as exc:
+        return _result(
+            "error",
+            errors=[
+                "Audio could not be processed: "
+                f"{type(exc).__name__}: {str(exc)[:150]}"
+            ],
+        )
+
+    duration = len(y) / cfg.TARGET_SR
+
+    if original_sr != cfg.TARGET_SR or channels != 1:
+        warnings.append(
+            f"Audio converted from {original_sr} Hz "
+            f"and {channels} channel(s) to "
+            f"{cfg.TARGET_SR} Hz mono."
+        )
+
+    # --------------------------------------------------------
+    # STEP 3: Load existing trained model
+    # --------------------------------------------------------
+
+    model, mc, model_problem = load_artifacts(
+        model_dir
+    )
+
+    model_info = _model_information(mc)
+
+    model_status = (
+        model_info["status"]
+        if model_info
+        else "unavailable"
+    )
+
+    model_validated = model_status == "usable"
+
+    needs_transcript = bool(mc) and any(
+        feature in TRANSCRIPT_FEATURES
+        for feature in mc["features"]
+    )
+
     if use_whisper is None:
         use_whisper = needs_transcript
 
-    # ---- 4. features (same functions as training)
+    # --------------------------------------------------------
+    # STEP 4: Extract acoustic features
+    # --------------------------------------------------------
+
     try:
-        feats, fwarns = extract_acoustic_features(y, cfg.TARGET_SR)
-    except Exception as e:
-        return _result("error", errors=[f"feature extraction failed: {type(e).__name__}: {str(e)[:100]}"])
-    warnings += fwarns
+        features, feature_warnings = (
+            extract_acoustic_features(
+                y,
+                cfg.TARGET_SR,
+            )
+        )
+
+        warnings.extend(feature_warnings)
+
+    except Exception as exc:
+        return _result(
+            "error",
+            model=model_info,
+            model_validated=model_validated,
+            audio_duration_s=duration,
+            warnings=warnings,
+            errors=[
+                "Acoustic feature extraction failed: "
+                f"{type(exc).__name__}: {str(exc)[:150]}"
+            ],
+        )
+
+    # --------------------------------------------------------
+    # STEP 5: Extract Whisper transcript features
+    # --------------------------------------------------------
+
     whisper_note = None
+
     if use_whisper:
-        wm, status = _get_whisper()
-        if wm is None:
-            whisper_note = f"Whisper unavailable: {status}"
-        else:
-            try:
-                feats.update(transcript_features(transcribe_array(wm, y), feats["speech_span_s"]))
-            except Exception as e:
-                whisper_note = f"Whisper failed: {type(e).__name__}: {str(e)[:100]}"
+
+        try:
+            whisper_model, whisper_status = (
+                _get_whisper()
+            )
+
+            if whisper_model is None:
+
+                whisper_note = (
+                    f"Whisper unavailable: "
+                    f"{whisper_status}"
+                )
+
+            else:
+
+                transcript = transcribe_array(
+                    whisper_model,
+                    y,
+                )
+
+                text_features = transcript_features(
+                    transcript,
+                    features["speech_span_s"],
+                )
+
+                features.update(text_features)
+
+        except Exception as exc:
+
+            whisper_note = (
+                "Whisper transcription failed: "
+                f"{type(exc).__name__}: {str(exc)[:150]}"
+            )
+
         if whisper_note:
             warnings.append(whisper_note)
-    clean = {k: (None if v is None or (isinstance(v, float) and np.isnan(v)) else float(v)) for k, v in feats.items()}
-    if np.isnan(feats.get("f0_mean_hz", np.nan)):
-        return _result("no_prediction", features=clean, warnings=warnings,
-                       reason="no clear voiced speech was found (the recording looks like silence, noise or music), so no estimate is made")
-    if model is None:
-        return _result("no_prediction", reason=problem, features=clean, warnings=warnings)
-    missing_t = [f for f in mc["features"] if f in TRANSCRIPT_FEATURES and pd.isna(feats.get(f, np.nan))]
-    if missing_t:
-        return _result("no_prediction", features=clean, warnings=warnings,
-                       model={"name": mc["model_name"], "status": mc["validity"]["status"]},
-                       reason=f"this model needs transcript features ({', '.join(missing_t)}) but they could not be computed "
-                              f"({whisper_note or 'Whisper was switched off'}). Install faster-whisper (pip install faster-whisper) and try again.")
 
-    # ---- 5. checks against what the model has seen
-    drift = {k: (v, getattr(cfg, k, None)) for k, v in mc.get("audio_settings", {}).items()
-             if k != "WHISPER_MODEL" and getattr(cfg, k, None) != v}
-    if drift:
-        return _result("no_prediction", features=clean, warnings=warnings, model={"name": mc["model_name"], "status": mc["validity"]["status"]},
-                       reason="settings in config.py differ from the settings the model was trained with ("
-                              + "; ".join(f"{k}: trained {a}, now {b}" for k, (a, b) in drift.items())
-                              + "). Features would not be comparable. Restore config.py or re-run Milestones 2-6.")
-    trained_sk = mc.get("versions", {}).get("scikit-learn")
-    if trained_sk and trained_sk != sklearn.__version__:
-        warnings.append(f"model was trained with scikit-learn {trained_sk} but {sklearn.__version__} is installed; results may differ slightly")
-    lo, hi = mc["training_audio_duration_range_s"]
-    dur = len(y) / cfg.TARGET_SR
-    if dur < lo or dur > hi:
-        warnings.append(f"clip length {dur:.1f}s is outside the training range ({lo:.1f}-{hi:.1f}s); rates and pauses may be unreliable")
-    X = pd.DataFrame([feats]).reindex(columns=mc["features"])
-    for f in mc["features"]:
-        v = X[f].iloc[0]
-        if pd.isna(v):
-            warnings.append(f"feature '{f}' is missing; it was replaced by the training median")
-        else:
-            flo, fhi = mc["feature_ranges_train"][f]
-            if v < flo or v > fhi:
-                warnings.append(f"feature '{f}' = {v:.3g} is outside the training range [{flo:.3g}, {fhi:.3g}]")
-    model_info = {"name": mc["model_name"], "status": mc["validity"]["status"], "created_utc": mc["created_utc"],
-                  "label_meaning_confirmed": mc["validity"]["label_meaning_confirmed"]}
+    # Preserve missing features as None.
+    for feature_name in (
+        list(ACOUSTIC_FEATURES)
+        + list(TRANSCRIPT_FEATURES)
+    ):
+        features.setdefault(feature_name, None)
 
-    # ---- 6. decide whether a prediction may be returned
-    usable = mc["validity"]["status"] == "usable"
-    if not usable and not allow_development_model:
-        st = mc["validity"]["status"]
-        why = (f"model status is '{st}': {STATUS_EXPLANATION.get(st, 'it did not pass its checks')}. A model is only used if it beats the mean "
-               "baseline AND the recording-source baseline in cross-validation AND on the test split. "
-               "No prediction is returned (set allow_development_model=True to see the number anyway, clearly marked).")
-        return _result("no_prediction", reason=why, features=clean, warnings=warnings, model=model_info)
+    clean = _clean_features(features)
 
-    raw = float(model.predict(X)[0])
-    lo_t, hi_t = mc["target_range"]
-    pred = float(np.clip(raw, lo_t, hi_t))
-    unc = {"typical_abs_error_cv_MAE": mc["cv"]["best_cv_MAE"], "mean_baseline_cv_MAE": mc["cv"]["mean_baseline_cv_MAE"],
-           "note": "Typical error of this model in grouped cross-validation (same 1-3 units). It is NOT a confidence interval."}
-    if not usable:
-        warnings.append("NOT A VALIDATED MODEL: it did not pass its checks. Do not treat this number as a reliable confidence score.")
-    return _result("ok" if usable else "development", prediction=pred, prediction_raw=raw, features=clean,
-                   warnings=warnings, model=model_info, uncertainty=unc)
+    # Common fields for every subsequent result.
+    common = {
+        "features": clean,
+        "warnings": warnings,
+        "model": model_info,
+        "model_validated": model_validated,
+        "audio_duration_s": float(duration),
+    }
+
+    # --------------------------------------------------------
+    # STEP 6: Check voiced speech
+    # --------------------------------------------------------
+
+    if clean.get("f0_mean_hz") is None:
+
+        return _result(
+            "no_prediction",
+            **common,
+            reason=(
+                "No clear voiced speech was detected. "
+                "The recording may contain silence, "
+                "noise or insufficient speech."
+            ),
+        )
+
+    # --------------------------------------------------------
+    # STEP 7: Check model availability
+    # --------------------------------------------------------
+
+    if model is None or mc is None:
+
+        return _result(
+            "no_prediction",
+            **common,
+            reason=(
+                model_problem
+                or "Trained model unavailable."
+            ),
+        )
+
+    # --------------------------------------------------------
+    # STEP 8: Check preprocessing compatibility
+    # --------------------------------------------------------
+
+    settings_drift = {}
+
+    for setting, trained_value in mc.get(
+        "audio_settings",
+        {},
+    ).items():
+
+        # Whisper compatibility matters when used.
+        if (
+            setting == "WHISPER_MODEL"
+            and not use_whisper
+        ):
+            continue
+
+        current_value = getattr(
+            cfg,
+            setting,
+            None,
+        )
+
+        if current_value != trained_value:
+
+            settings_drift[setting] = (
+                trained_value,
+                current_value,
+            )
+
+    if settings_drift:
+
+        differences = "; ".join(
+            f"{name}: trained={old}, current={new}"
+            for name, (old, new)
+            in settings_drift.items()
+        )
+
+        return _result(
+            "no_prediction",
+            **common,
+            reason=(
+                "Current audio settings differ from "
+                "the original training settings. "
+                f"{differences}. "
+                "Restore the original settings "
+                "before prediction."
+            ),
+        )
+
+    # --------------------------------------------------------
+    # STEP 9: Check library compatibility
+    # --------------------------------------------------------
+
+    trained_sklearn = mc.get(
+        "versions",
+        {},
+    ).get("scikit-learn")
+
+    if (
+        trained_sklearn
+        and trained_sklearn != sklearn.__version__
+    ):
+
+        warnings.append(
+            f"Model was trained using scikit-learn "
+            f"{trained_sklearn}, but "
+            f"{sklearn.__version__} is installed. "
+            "Compatibility is not guaranteed."
+        )
+
+    # --------------------------------------------------------
+    # STEP 10: Check recording duration
+    # --------------------------------------------------------
+
+    lower_duration, upper_duration = mc[
+        "training_audio_duration_range_s"
+    ]
+
+    if (
+        duration < lower_duration
+        or duration > upper_duration
+    ):
+
+        warnings.append(
+            f"Recording duration {duration:.2f}s "
+            f"is outside the observed training "
+            f"duration range "
+            f"[{lower_duration:.2f}, "
+            f"{upper_duration:.2f}]s. "
+            "Prediction reliability is uncertain."
+        )
+
+    # --------------------------------------------------------
+    # STEP 11: Check training feature ranges
+    # --------------------------------------------------------
+
+    try:
+
+        (
+            range_warnings,
+            out_of_range,
+            missing_features,
+        ) = _check_feature_ranges(clean, mc)
+
+        warnings.extend(range_warnings)
+
+    except Exception as exc:
+
+        return _result(
+            "no_prediction",
+            **common,
+            reason=(
+                "Feature range checks could not "
+                f"be completed: {str(exc)[:150]}"
+            ),
+        )
+
+    common.update({
+        "out_of_range_features": out_of_range,
+        "missing_features": missing_features,
+    })
+
+    # --------------------------------------------------------
+    # STEP 12: Check required missing features
+    # --------------------------------------------------------
+
+    if missing_features:
+
+        return _result(
+            "no_prediction",
+            **common,
+            reason=(
+                "Required features are unavailable: "
+                + ", ".join(missing_features)
+                + ". No confidence prediction is returned."
+            ),
+        )
+
+    # --------------------------------------------------------
+    # STEP 13: Check model validation status
+    # --------------------------------------------------------
+
+    if not model_validated:
+
+        explanation = STATUS_EXPLANATION.get(
+            model_status,
+            "The model has not passed validation.",
+        )
+
+        warnings.append(
+            f"Experimental audio model "
+            f"({model_status}): {explanation} "
+            "Not a reliable confidence score."
+        )
+
+        if not allow_development_model:
+
+            return _result(
+                "no_prediction",
+                **common,
+                reason=(
+                    "Audio features were successfully "
+                    "extracted, but the model has not "
+                    "passed validation. "
+                    "Prediction withheld."
+                ),
+            )
+
+    # --------------------------------------------------------
+    # STEP 14: Prepare model input
+    # --------------------------------------------------------
+
+    X = pd.DataFrame(
+        [clean]
+    ).reindex(
+        columns=mc["features"]
+    )
+
+    # --------------------------------------------------------
+    # STEP 15: Generate prediction
+    # --------------------------------------------------------
+
+    try:
+
+        raw_prediction = float(
+            model.predict(X)[0]
+        )
+
+        if not np.isfinite(raw_prediction):
+
+            return _result(
+                "no_prediction",
+                **common,
+                reason=(
+                    "The model returned a non-finite "
+                    "prediction."
+                ),
+            )
+
+        target_min, target_max = mc[
+            "target_range"
+        ]
+
+        prediction = float(
+            np.clip(
+                raw_prediction,
+                target_min,
+                target_max,
+            )
+        )
+
+        if prediction != raw_prediction:
+
+            warnings.append(
+                "Regression output was bounded "
+                "to the configured target scale. "
+                "The raw prediction is also retained."
+            )
+
+    except Exception as exc:
+
+        return _result(
+            "no_prediction",
+            **common,
+            reason=(
+                "Model prediction failed: "
+                f"{type(exc).__name__}: "
+                f"{str(exc)[:150]}"
+            ),
+        )
+
+    # --------------------------------------------------------
+    # STEP 16: Report model uncertainty
+    # --------------------------------------------------------
+
+    cv_results = mc.get("cv", {})
+
+    uncertainty = {
+        "typical_abs_error_cv_MAE": (
+            cv_results.get("best_cv_MAE")
+        ),
+
+        "mean_baseline_cv_MAE": (
+            cv_results.get("mean_baseline_cv_MAE")
+        ),
+
+        "note": (
+            "Typical absolute error observed during "
+            "grouped cross-validation. "
+            "This is not a confidence interval."
+        ),
+    }
+
+    # --------------------------------------------------------
+    # STEP 17: Final prediction status
+    # --------------------------------------------------------
+
+    experimental = not model_validated
+
+    final_status = (
+        "development"
+        if experimental
+        else "ok"
+    )
+
+    # Conservative integration gate:
+    # Out-of-range inputs require additional review.
+    eligible_for_fusion = (
+        model_validated
+        and not out_of_range
+        and not missing_features
+        and lower_duration <= duration <= upper_duration
+        and (
+            not trained_sklearn
+            or trained_sklearn == sklearn.__version__
+        )
+    )
+
+    if model_validated and not eligible_for_fusion:
+
+        warnings.append(
+            "Prediction is available, but input or "
+            "environment compatibility warnings require "
+            "review before validated fusion."
+        )
+
+    return _result(
+        final_status,
+        **common,
+
+        prediction=prediction,
+        prediction_raw=raw_prediction,
+
+        experimental=experimental,
+
+        eligible_for_validated_fusion=(
+            eligible_for_fusion
+        ),
+
+        uncertainty=uncertainty,
+    )

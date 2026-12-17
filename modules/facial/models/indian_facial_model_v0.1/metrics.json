@@ -1,5 +1,9 @@
 {
   "model_version": "indian_facial_binary_v0.1",
+  "python_version": "3.13.17",
+  "scikit_learn_version": "1.6.1",
+  "opencv_version": "5.1.0",
+  "mediapipe_version": "1.3.0",
   "target": "dataset binary label",
   "class_mapping": {
     "0": "not_confident",
@@ -17,14 +21,14 @@
   "selected_model": "logistic_regression",
   "models": {
     "logistic_regression": {
-      "macro_f1": 0.6230881225905023,
-      "balanced_accuracy": 0.6317656464622439,
-      "accuracy": 0.6405130139569973
+      "macro_f1": 0.6227567257951921,
+      "balanced_accuracy": 0.6314739311763629,
+      "accuracy": 0.6401357978121464
     },
     "extra_trees": {
-      "macro_f1": 0.4678851061510824,
-      "balanced_accuracy": 0.5014078298001641,
-      "accuracy": 0.6095812900792154
+      "macro_f1": 0.4686020147181121,
+      "balanced_accuracy": 0.5042325179418911,
+      "accuracy": 0.6144850999622784
     }
   },
   "confusion_matrix_labels": [
@@ -33,8 +37,8 @@
   ],
   "confusion_matrix": [
     [
-      1134,
-      580
+      1133,
+      581
     ],
     [
       373,
@@ -43,28 +47,28 @@
   ],
   "classification_report": {
     "not_confident": {
-      "precision": 0.7524883875248839,
-      "recall": 0.661610268378063,
-      "f1-score": 0.7041291524371314,
+      "precision": 0.752324037184595,
+      "recall": 0.661026837806301,
+      "f1-score": 0.7037267080745342,
       "support": 1714.0
     },
     "confident": {
-      "precision": 0.493006993006993,
+      "precision": 0.4925764192139738,
       "recall": 0.6019210245464247,
-      "f1-score": 0.5420470927438732,
+      "f1-score": 0.5417867435158501,
       "support": 937.0
     },
-    "accuracy": 0.6405130139569973,
+    "accuracy": 0.6401357978121464,
     "macro avg": {
-      "precision": 0.6227476902659385,
-      "recall": 0.6317656464622439,
-      "f1-score": 0.6230881225905023,
+      "precision": 0.6224502281992844,
+      "recall": 0.6314739311763629,
+      "f1-score": 0.6227567257951921,
       "support": 2651.0
     },
     "weighted avg": {
-      "precision": 0.6607742922162216,
-      "recall": 0.6405130139569973,
-      "f1-score": 0.646841000821672,
+      "precision": 0.6605158447898489,
+      "recall": 0.6401357978121464,
+      "f1-score": 0.6464887802014724,
       "support": 2651.0
     }
   },
@@ -89,10 +93,5 @@
     "eyeBlinkRight",
     "eyeSquintLeft",
     "eyeSquintRight"
-  ],
-  "limitations": [
-    "This source dataset supplies binary labels only; it cannot train low/medium/high classes.",
-    "The dataset documentation says labels were assigned from facial expression, face direction, and eye movement cues, so this is feasibility evidence rather than independent ground truth.",
-    "Evaluation holds out candidate identities; it is still a small dataset with 21 candidates."
   ]
 }

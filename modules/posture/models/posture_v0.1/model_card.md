@@ -1,15 +1,50 @@
 # posture_v0.1 model card
 
-Model: random forest, 300 trees, balanced class weights, seed 42.
-Training data: ConfiDetect posture table, 5949 rows (Confident 3132, Neutral 1662, Low 1155).
-Features (8): eye_shoulder_y_ratio, shoulder_y_diff, nose_eye_center_offset_x, shoulder_span, eye_distance, head_tilt_angle, eye_distance_ratio, shoulder_slope.
-Output: probability of the Confident class, averaged per segment to give posture_prob.
+## Model
+Random Forest classifier with 300 trees, balanced class weights and seed 42.
 
-Evaluation: blocked 10-fold cross-validation, macro-F1 0.674 against 0.230 for the majority class.
+## Preprocessing
+Median imputation fitted independently within each training fold during evaluation. The final saved model is fitted on the complete dataset.
 
-Limits:
-- ConfiDetect labels were assigned by rules on posture cues, so the model largely learns those rules.
-- The dataset has no person identifiers, so folds are blocks of consecutive rows.
-- The upper_body set is used on our videos because arms, wrists and hips are not visible in head-to-mid-chest framing.
-- ConfiDetect Neutral is a rule-based posture pattern and is not the same as the Neutral class from our raters.
-- Output is feasibility evidence only and is never used to judge the final system.
+## Training data
+ConfiDetect posture table with 5949 rows.
+
+Class counts:
+- Confident: 3132
+- Neutral: 1662
+- Low: 1155
+
+## Features
+Feature set: upper_body
+
+- eye_shoulder_y_ratio
+- shoulder_y_diff
+- nose_eye_center_offset_x
+- shoulder_span
+- eye_distance
+- head_tilt_angle
+- eye_distance_ratio
+- shoulder_slope
+
+## Output
+Probability estimates for Low, Neutral and Confident posture-rule classes.
+
+## Evaluation
+Method: blocked 10-fold row-level cross-validation.
+
+Macro-F1: 0.677
+
+Majority-class baseline macro-F1: 0.230
+
+Evaluation unit: individual dataset rows.
+
+Participant-independent validation: not performed because the dataset does not provide participant or recording identifiers.
+
+## Limitations and intended use
+- ConfiDetect labels are posture-rule labels, not independent human confidence ratings.
+- The dataset does not provide participant or recording identifiers.
+- Consecutive rows may be correlated; blocked row-level evaluation does not establish generalization to unseen participants.
+- The upper_body feature set is intended for videos where the camera may not capture arms, wrists and hips.
+- ConfiDetect Neutral is not equivalent to the Neutral class assigned by our human raters.
+- This model is a posture specialist feasibility component, not a standalone human confidence estimator.
+- Final system confidence evaluation must use our own human-labelled recordings.

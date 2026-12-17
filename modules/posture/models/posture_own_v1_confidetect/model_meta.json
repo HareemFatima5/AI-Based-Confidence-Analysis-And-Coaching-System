@@ -1,0 +1,44 @@
+{
+  "name": "posture_own_v1_confidetect_based",
+  "family": "confidetect_based",
+  "uses_confidetect_inputs": true,
+  "model": "rf",
+  "feature_set": "base_plus_confidetect",
+  "features": [
+    "shoulder_instability",
+    "shoulder_tilt_deg",
+    "movement_speed",
+    "head_height_ratio",
+    "head_motion",
+    "head_tilt_abs",
+    "nose_offset_abs",
+    "eye_shoulder_ratio_mean",
+    "eye_shoulder_ratio_std",
+    "cd_p_low",
+    "cd_p_neutral",
+    "cd_p_confident"
+  ],
+  "classes": [
+    "Confident",
+    "Low",
+    "Neutral"
+  ],
+  "window_s": 10,
+  "stride_s": 5,
+  "analysis_fps": 10,
+  "confidetect_model": "posture_v0.1",
+  "n_videos": 5,
+  "n_windows": 351,
+  "videos_per_class": {
+    "Neutral": 3,
+    "Low": 1,
+    "Confident": 1
+  },
+  "excluded_participants": [],
+  "label_source": "Majority of three reviewers, one label per whole interview video",
+  "validation": "leave-one-participant-out",
+  "status": "preliminary",
+  "lopo_ceiling_macro_f1": 0.3333333333333333,
+  "oof_windows_file": "own_cv_predictions_windows_confidetect_based.csv",
+  "oof_videos_file": "own_cv_predictions_videos_confidetect_based.csv"
+}

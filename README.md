@@ -1,5 +1,22 @@
 # ConfiCoach - Login and Sign Up (FastAPI + PostgreSQL + React)
 
+## Video-analysis modules
+
+The canonical combined video feature pipeline is modules/facial/. It has
+separate eye_gaze.py, facial_expressions.py, and head_pose.py files, plus
+extract_features.py to produce a single facial feature table and train_model.py
+to fit the low/medium/high classifier from human-labeled features.
+
+From the project root:
+
+    pip install -r requirements.txt
+    python modules/facial/extract_features.py
+
+Training requires a labeled, merged feature table. See modules/facial/README.md
+for its format and training command. Feature extraction does not itself label
+someone as confident. The standalone modules/eye_gaze, modules/facial_expression,
+and modules/head_pose folders are earlier separate prototypes; modules/facial
+is the combined workflow.
 ## What you need installed
 - Python 3.11 or newer  (python.org)
 - Node.js 18 or newer   (nodejs.org, LTS)
@@ -26,13 +43,13 @@ Create the tables (run inside the conficoach folder):
 
     psql -U conficoach -h localhost -d conficoach -f schema.sql
 
-If "psql" is not recognised, add C:\Program Files\PostgreSQL\16\bin to your PATH (change 16 to your version) and reopen PowerShell.
+If "psql" is not recognised, add C:\\Program Files\\PostgreSQL\\16\\bin to your PATH (change 16 to your version) and reopen PowerShell.
 
 ### 2. Backend setup
     cd conficoach
     python -m venv venv
-    venv\Scripts\activate            (Mac/Linux: source venv/bin/activate)
-    pip install -r requirements.txt
+    venv\\Scripts\\activate            (Mac/Linux: source venv/bin/activate)
+    python -m pip install -r requirements.txt
     copy .env.example .env           (Mac/Linux: cp .env.example .env)
 
 If activation is blocked: `Set-ExecutionPolicy -Scope Process Bypass`, then activate again.
@@ -104,3 +121,5 @@ Run uvicorn without --reload, set BASE_URL=https://yourdomain.com and COOKIE_SEC
 
 ## Character image
 The login hero uses frontend/public/coach.png (transparent PNG). Replace that file with your own licensed illustration to change the character; no code change is needed. If the file is missing, a built-in SVG character is shown instead. Confirm the licence of any image before production use.
+
+

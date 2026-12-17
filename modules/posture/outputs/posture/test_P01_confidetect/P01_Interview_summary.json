@@ -1,0 +1,33 @@
+{
+  "video": "C:\\Users\\Hareem\\Desktop\\data\\P01_Interview.mp4",
+  "duration_s": 389.96666666666664,
+  "pose_detect_rate": 1.0,
+  "summary": {
+    "n_windows": 77,
+    "n_valid_windows": 77,
+    "overall_label": "Low",
+    "overall_probabilities": {
+      "Confident": 0.0261,
+      "Low": 0.947,
+      "Neutral": 0.0269
+    },
+    "share_of_windows": {
+      "Low": 1.0
+    },
+    "confidetect_view": {
+      "label": "Confident",
+      "probabilities": {
+        "Low": 0.0197,
+        "Neutral": 0.3548,
+        "Confident": 0.6255
+      }
+    }
+  },
+  "files": {
+    "timeline_csv": "outputs\\posture\\test_P01_confidetect\\P01_Interview_timeline.csv",
+    "fusion_csv": "outputs\\posture\\test_P01_confidetect\\P01_Interview_fusion.csv",
+    "plot_png": "outputs\\posture\\test_P01_confidetect\\P01_Interview_timeline.png",
+    "annotated_mp4": "outputs\\posture\\test_P01_confidetect\\P01_Interview_annotated.mp4",
+    "summary_json": "outputs\\posture\\test_P01_confidetect\\P01_Interview_summary.json"
+  }
+}

@@ -1,0 +1,4 @@
+model,n_features,video_macro_f1,video_f1_ci_low,video_f1_ci_high,video_accuracy,video_balanced_accuracy,window_macro_f1,majority_video_macro_f1,n_videos,n_windows,feature_set,family
+logreg,12,0.26666666666666666,0.0,0.8888888888888888,0.4,0.2222222222222222,0.26889419252187746,0.25,5,351,base_plus_confidetect,confidetect_based
+rf,12,0.2857142857142857,0.13333333333333333,1.0,0.6,0.3333333333333333,0.27411842980705253,0.25,5,351,base_plus_confidetect,confidetect_based
+xgb,12,0.25,0.1111111111111111,1.0,0.6,0.3333333333333333,0.26204238921001927,0.25,5,351,base_plus_confidetect,confidetect_based

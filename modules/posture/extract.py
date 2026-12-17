@@ -1,168 +1,646 @@
+
 import os
 import urllib.request
+
 import numpy as np
 import pandas as pd
 import cv2
-from common import load_config, resolve
-from features import segment_features, hips_visible, L_SHOULDER, R_SHOULDER, NOSE, frame_feature_matrix
 
-SEGMENT_VIDEO = {"relaxed": "relaxed", "B1": "interview", "B2": "interview", "B3": "interview", "B4": "interview"}
+from common import load_config, resolve
+from features import (
+    segment_features,
+    hips_visible,
+    L_SHOULDER,
+    R_SHOULDER,
+    frame_feature_matrix
+)
+
+
+def visibility_threshold(cfg, key="shoulder_visibility_threshold"):
+    value = float(
+        cfg.get(key, cfg.get("hip_visibility_threshold", 0.5))
+    )
+
+    if not 0 <= value <= 1:
+        raise ValueError(f"{key} must be between 0 and 1.")
+
+    return value
 
 
 def ensure_pose_model(cfg):
-    path = resolve(cfg, cfg["pose_model_path"])
-    if not os.path.exists(path):
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        urllib.request.urlretrieve(cfg["pose_model_url"], path)
-    return path
+    model_path = resolve(cfg, cfg["pose_model_path"])
+
+    if os.path.isfile(model_path) and os.path.getsize(model_path) > 0:
+        return model_path
+
+    model_url = cfg.get("pose_model_url")
+
+    if not model_url:
+        raise ValueError(
+            "pose_model_url is missing from config.yaml."
+        )
+
+    os.makedirs(
+        os.path.dirname(model_path) or ".",
+        exist_ok=True
+    )
+
+    temporary_path = model_path + ".download"
+
+    try:
+        print("Downloading MediaPipe pose model...")
+
+        urllib.request.urlretrieve(
+            model_url,
+            temporary_path
+        )
+
+        if (
+            not os.path.isfile(temporary_path)
+            or os.path.getsize(temporary_path) == 0
+        ):
+            raise RuntimeError("Downloaded pose model is empty.")
+
+        os.replace(temporary_path, model_path)
+
+        print("Pose model downloaded successfully.")
+
+    except Exception:
+        if os.path.exists(temporary_path):
+            os.remove(temporary_path)
+        raise
+
+    return model_path
 
 
 def create_landmarker(cfg, use_gpu=False):
     import mediapipe as mp
     from mediapipe.tasks import python as mp_python
     from mediapipe.tasks.python import vision
-    delegate = mp_python.BaseOptions.Delegate.GPU if use_gpu else mp_python.BaseOptions.Delegate.CPU
-    base = mp_python.BaseOptions(model_asset_path=ensure_pose_model(cfg), delegate=delegate)
-    opts = vision.PoseLandmarkerOptions(
-        base_options=base,
+
+    model_path = ensure_pose_model(cfg)
+
+    delegate = (
+        mp_python.BaseOptions.Delegate.GPU
+        if use_gpu
+        else mp_python.BaseOptions.Delegate.CPU
+    )
+
+    base_options = mp_python.BaseOptions(
+        model_asset_path=model_path,
+        delegate=delegate
+    )
+
+    options = vision.PoseLandmarkerOptions(
+        base_options=base_options,
         running_mode=vision.RunningMode.VIDEO,
         num_poses=1,
         min_pose_detection_confidence=0.5,
         min_pose_presence_confidence=0.5,
-        min_tracking_confidence=0.5,
+        min_tracking_confidence=0.5
     )
-    return vision.PoseLandmarker.create_from_options(opts)
+
+    try:
+        return vision.PoseLandmarker.create_from_options(options)
+
+    except Exception:
+        if not use_gpu:
+            raise
+
+        print(
+            "MediaPipe GPU initialization failed. "
+            "Trying CPU instead."
+        )
+
+        cpu_options = mp_python.BaseOptions(
+            model_asset_path=model_path,
+            delegate=mp_python.BaseOptions.Delegate.CPU
+        )
+
+        options = vision.PoseLandmarkerOptions(
+            base_options=cpu_options,
+            running_mode=vision.RunningMode.VIDEO,
+            num_poses=1,
+            min_pose_detection_confidence=0.5,
+            min_pose_presence_confidence=0.5,
+            min_tracking_confidence=0.5
+        )
+
+        return vision.PoseLandmarker.create_from_options(options)
 
 
-def detect_video(video_path, cfg, use_gpu=False, max_seconds=None):
+def detect_video(
+    video_path,
+    cfg,
+    use_gpu=False,
+    max_seconds=None
+):
     import mediapipe as mp
+
+    if not os.path.isfile(video_path):
+        raise FileNotFoundError(f"Video not found: {video_path}")
+
+    analysis_fps = float(cfg["analysis_fps"])
+
+    if not np.isfinite(analysis_fps) or analysis_fps <= 0:
+        raise ValueError("analysis_fps must be a positive number.")
+
+    if max_seconds is not None:
+        max_seconds = float(max_seconds)
+
+        if not np.isfinite(max_seconds) or max_seconds <= 0:
+            raise ValueError("max_seconds must be a positive number.")
+
     cap = cv2.VideoCapture(video_path)
+
     if not cap.isOpened():
-        raise FileNotFoundError(video_path)
-    fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
-    total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-    duration = total / fps if total > 0 else 0.0
-    step_s = 1.0 / cfg["analysis_fps"]
-    landmarker = create_landmarker(cfg, use_gpu)
+        cap.release()
+        raise RuntimeError(f"Could not open video: {video_path}")
+
+    landmarker = None
+
     times = []
-    lms = []
-    det = []
-    next_t = 0.0
-    idx = 0
-    last_ts = -1
-    while True:
-        ok = cap.grab()
-        if not ok:
-            break
-        t = idx / fps
-        idx += 1
-        if max_seconds is not None and t > max_seconds:
-            break
-        if t + 1e-9 < next_t:
-            continue
-        ok, frame = cap.retrieve()
-        if not ok:
-            continue
-        next_t += step_s
-        rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-        img = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
-        ts = int(round(t * 1000))
-        if ts <= last_ts:
-            ts = last_ts + 1
-        last_ts = ts
-        res = landmarker.detect_for_video(img, ts)
-        times.append(t)
-        if res.pose_landmarks and len(res.pose_landmarks[0]) >= 33:
-            arr = np.array([[p.x, p.y, p.z, p.visibility] for p in res.pose_landmarks[0]], dtype=float)
-            lms.append(arr)
-            det.append(True)
-        else:
-            lms.append(np.full((33, 4), np.nan))
-            det.append(False)
-    cap.release()
-    landmarker.close()
-    meta = {"fps": float(fps), "duration_s": float(max(duration, times[-1] if times else 0.0)), "n_sampled": len(times)}
-    return np.array(times), np.array(lms), np.array(det), meta
+    landmarks = []
+    detections = []
+
+    fps = 30.0
+    duration = 0.0
+
+    try:
+        fps = float(cap.get(cv2.CAP_PROP_FPS))
+
+        if not np.isfinite(fps) or fps <= 0:
+            fps = 30.0
+
+        total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+
+        duration = (
+            total_frames / fps
+            if total_frames > 0
+            else 0.0
+        )
+
+        step_s = 1.0 / analysis_fps
+
+        landmarker = create_landmarker(
+            cfg,
+            use_gpu=use_gpu
+        )
+
+        next_sample_time = 0.0
+        frame_index = 0
+        last_timestamp = -1
+
+        while True:
+            grabbed = cap.grab()
+
+            if not grabbed:
+                break
+
+            current_time = frame_index / fps
+            frame_index += 1
+
+            if (
+                max_seconds is not None
+                and current_time > max_seconds
+            ):
+                break
+
+            if current_time + 1e-9 < next_sample_time:
+                continue
+
+            retrieved, frame = cap.retrieve()
+
+            if not retrieved or frame is None:
+                continue
+
+            next_sample_time += step_s
+
+            rgb = cv2.cvtColor(
+                frame,
+                cv2.COLOR_BGR2RGB
+            )
+
+            image = mp.Image(
+                image_format=mp.ImageFormat.SRGB,
+                data=rgb
+            )
+
+            timestamp = int(round(current_time * 1000))
+
+            if timestamp <= last_timestamp:
+                timestamp = last_timestamp + 1
+
+            last_timestamp = timestamp
+
+            result = landmarker.detect_for_video(
+                image,
+                timestamp
+            )
+
+            times.append(current_time)
+
+            if (
+                result.pose_landmarks
+                and len(result.pose_landmarks[0]) >= 33
+            ):
+                pose = np.asarray(
+                    [
+                        [
+                            point.x,
+                            point.y,
+                            point.z,
+                            point.visibility
+                        ]
+                        for point in result.pose_landmarks[0][:33]
+                    ],
+                    dtype=float
+                )
+
+                landmarks.append(pose)
+                detections.append(True)
+
+            else:
+                landmarks.append(
+                    np.full((33, 4), np.nan, dtype=float)
+                )
+
+                detections.append(False)
+
+    finally:
+        cap.release()
+
+        if landmarker is not None:
+            landmarker.close()
+
+    times = np.asarray(times, dtype=float)
+
+    landmarks = np.asarray(
+        landmarks,
+        dtype=float
+    ).reshape(-1, 33, 4)
+
+    detections = np.asarray(
+        detections,
+        dtype=bool
+    )
+
+    actual_duration = max(
+        duration,
+        float(times[-1]) if len(times) else 0.0
+    )
+
+    metadata = {
+        "fps": float(fps),
+        "duration_s": float(actual_duration),
+        "n_sampled": int(len(times))
+    }
+
+    return times, landmarks, detections, metadata
 
 
 def shoulders_ok(lm, thr=0.5):
-    return np.minimum(lm[:, L_SHOULDER, 3], lm[:, R_SHOULDER, 3]) >= thr
+    lm = np.asarray(lm, dtype=float)
+
+    if lm.ndim != 3 or lm.shape[1] < 33 or lm.shape[2] < 4:
+        raise ValueError(
+            "Landmarks must have shape (n_frames, 33, 4)."
+        )
+
+    if not 0 <= thr <= 1:
+        raise ValueError(
+            "Shoulder visibility threshold must be between 0 and 1."
+        )
+
+    if len(lm) == 0:
+        return np.zeros(0, dtype=bool)
+
+    left_visibility = lm[:, L_SHOULDER, 3]
+    right_visibility = lm[:, R_SHOULDER, 3]
+
+    return (
+        np.isfinite(left_visibility)
+        & np.isfinite(right_visibility)
+        & (left_visibility >= thr)
+        & (right_visibility >= thr)
+    )
 
 
-def frame_table(participant, kind, times, lms, det, cfg):
+def frame_table(
+    participant,
+    kind,
+    times,
+    lms,
+    det,
+    cfg
+):
+    times = np.asarray(times, dtype=float)
+    lms = np.asarray(lms, dtype=float)
+    det = np.asarray(det, dtype=bool)
+
+    if len(times) != len(lms) or len(times) != len(det):
+        raise ValueError(
+            "times, landmarks and detections must have equal lengths."
+        )
+
+    hip_threshold = visibility_threshold(
+        cfg,
+        "hip_visibility_threshold"
+    )
+
+    shoulder_threshold = visibility_threshold(
+        cfg,
+        "shoulder_visibility_threshold"
+    )
+
     hip = np.zeros(len(times), dtype=bool)
-    sh = np.zeros(len(times), dtype=bool)
+    shoulder = np.zeros(len(times), dtype=bool)
+
     if len(times):
-        valid = det
-        hip[valid] = hips_visible(lms[valid], cfg["hip_visibility_threshold"])
-        sh[valid] = shoulders_ok(lms[valid], cfg["hip_visibility_threshold"])
+        valid = (
+            det
+            & np.isfinite(lms).all(axis=(1, 2))
+        )
+
+        if valid.any():
+            hip[valid] = hips_visible(
+                lms[valid],
+                hip_threshold
+            )
+
+            shoulder[valid] = shoulders_ok(
+                lms[valid],
+                shoulder_threshold
+            )
+
     return pd.DataFrame({
         "participant": participant,
         "video": kind,
         "t_s": times,
         "detected": det,
-        "shoulders_visible": sh,
-        "hips_visible": hip,
+        "shoulders_visible": shoulder,
+        "hips_visible": hip
     })
 
 
-def build_segment_rows(participant, kind, times, lms, det, meta, seg_df, cfg, model=None, feature_names=None):
-    rows = []
-    sh = np.zeros(len(times), dtype=bool)
+def build_segment_rows(
+    participant,
+    kind,
+    times,
+    lms,
+    det,
+    meta,
+    seg_df,
+    cfg,
+    model=None,
+    feature_names=None
+):
+    """
+    Analyse one complete interview as a single recording.
+
+    The old seg_df argument is retained for compatibility with
+    existing scripts, but it is no longer used.
+
+    Internal time windows are handled by window_features.py.
+    This function does not divide an interview into questions.
+    """
+
+    if str(kind).strip().lower() == "relaxed":
+        return []
+
+    times = np.asarray(times, dtype=float)
+    lms = np.asarray(lms, dtype=float)
+    det = np.asarray(det, dtype=bool)
+
+    if len(times) != len(lms) or len(times) != len(det):
+        raise ValueError(
+            "times, landmarks and detections must have equal lengths."
+        )
+
+    if lms.ndim != 3 or lms.shape[1:] != (33, 4):
+        raise ValueError(
+            "Landmarks must have shape (n_frames, 33, 4)."
+        )
+
+    analysis_fps = float(cfg["analysis_fps"])
+    min_segment_s = float(cfg["min_segment_s"])
+    detection_threshold = float(cfg["detection_threshold"])
+
+    if not np.isfinite(analysis_fps) or analysis_fps <= 0:
+        raise ValueError("analysis_fps must be positive.")
+
+    if not np.isfinite(min_segment_s) or min_segment_s < 0:
+        raise ValueError("min_segment_s cannot be negative.")
+
+    if not 0 <= detection_threshold <= 1:
+        raise ValueError(
+            "detection_threshold must be between 0 and 1."
+        )
+
+    duration = float(meta.get("duration_s", 0.0))
+
+    if not np.isfinite(duration) or duration < 0:
+        raise ValueError("Invalid video duration.")
+
+    hip_threshold = visibility_threshold(
+        cfg,
+        "hip_visibility_threshold"
+    )
+
+    shoulder_threshold = visibility_threshold(
+        cfg,
+        "shoulder_visibility_threshold"
+    )
+
+    finite_landmarks = (
+        np.isfinite(lms).all(axis=(1, 2))
+        if len(times)
+        else np.zeros(0, dtype=bool)
+    )
+
+    valid_detection = det & finite_landmarks
+
+    shoulder_visible = np.zeros(
+        len(times),
+        dtype=bool
+    )
+
+    hip_visible = np.zeros(
+        len(times),
+        dtype=bool
+    )
+
+    if valid_detection.any():
+        shoulder_visible[valid_detection] = shoulders_ok(
+            lms[valid_detection],
+            shoulder_threshold
+        )
+
+        hip_visible[valid_detection] = hips_visible(
+            lms[valid_detection],
+            hip_threshold
+        )
+
+    usable_frames = (
+        valid_detection
+        & shoulder_visible
+    )
+
+    start = 0.0
+    end = duration
+
     if len(times):
-        sh[det] = shoulders_ok(lms[det], cfg["hip_visibility_threshold"])
-    use = det & sh
-    hip = np.zeros(len(times), dtype=bool)
-    if len(times):
-        hip[det] = hips_visible(lms[det], cfg["hip_visibility_threshold"])
-    for _, s in seg_df.iterrows():
-        name = s["segment"]
-        if SEGMENT_VIDEO[name] != kind:
-            continue
-        if name == "relaxed":
-            start, end = 0.0, meta["duration_s"]
-        else:
-            start = float(s["start_s"])
-            end = meta["duration_s"] if pd.isna(s["end_s"]) else float(s["end_s"])
-        mask = (times >= start) & (times < end)
-        seg_dur = max(end - start, 0.0)
-        expected = int(np.floor(seg_dur * cfg["analysis_fps"]))
-        note = []
-        if mask.sum() == 0:
-            res = {n: np.nan for n in cfg["video_feature_names"]}
-            res.update({"n_frames": 0, "detection_rate": 0.0})
-            note.append("no_frames")
-        else:
-            res = segment_features(times[mask], lms[mask], use[mask], hip[mask], max(expected, 1), cfg)
-        short = seg_dur < cfg["min_segment_s"]
-        usable = (res["detection_rate"] >= cfg["detection_threshold"]) and not short
-        if short:
-            note.append("short")
-        if res["detection_rate"] < cfg["detection_threshold"]:
-            note.append("low_detection")
-        if np.isnan(res.get("torso_lean_deg", np.nan)) and res["n_frames"] >= 2:
-            note.append("torso_lean_empty_hips_hidden")
-        prob = np.nan
-        if model is not None and res["n_frames"] >= 2:
-            X = frame_feature_matrix(lms[mask & use], feature_names)
-            ok = np.isfinite(X).all(axis=1)
-            if ok.any():
-                prob = float(model.predict_proba(X[ok])[:, list(model.classes_).index("Confident")].mean())
-        rows.append({
-            "participant": participant,
-            "segment": name,
-            "usable": bool(usable),
-            "duration_s": round(seg_dur, 3),
-            "n_frames": res["n_frames"],
-            "detection_rate": round(res["detection_rate"], 4),
-            "short": bool(short),
-            "shoulder_instability": res["shoulder_instability"],
-            "shoulder_tilt_deg": res["shoulder_tilt_deg"],
-            "torso_lean_deg": res["torso_lean_deg"],
-            "movement_speed": res["movement_speed"],
-            "head_height_ratio": res["head_height_ratio"],
-            "posture_prob": prob,
-            "module_version": cfg["module_version"],
-            "note": ";".join(note),
+        end = max(
+            end,
+            float(times[-1])
+        )
+
+    mask = (
+        (times >= start)
+        & (times <= end)
+    )
+
+    segment_duration = max(end - start, 0.0)
+
+    expected_frames = int(
+        np.floor(segment_duration * analysis_fps)
+    )
+
+    notes = []
+
+    if mask.sum() == 0:
+        result = {
+            feature: np.nan
+            for feature in cfg["video_feature_names"]
+        }
+
+        result.update({
+            "n_frames": 0,
+            "detection_rate": 0.0
         })
-    return rows
+
+        notes.append("no_frames")
+
+    else:
+        result = segment_features(
+            times[mask],
+            lms[mask],
+            usable_frames[mask],
+            hip_visible[mask],
+            max(expected_frames, 1),
+            cfg
+        )
+
+    detection_rate = float(
+        result.get("detection_rate", 0.0)
+    )
+
+    frame_count = int(
+        result.get("n_frames", 0)
+    )
+
+    short = segment_duration < min_segment_s
+
+    usable = (
+        detection_rate >= detection_threshold
+        and not short
+        and frame_count >= 2
+    )
+
+    if short:
+        notes.append("short")
+
+    if detection_rate < detection_threshold:
+        notes.append("low_detection")
+
+    if (
+        np.isnan(result.get("torso_lean_deg", np.nan))
+        and frame_count >= 2
+    ):
+        notes.append("torso_lean_empty_hips_hidden")
+
+    posture_probability = np.nan
+
+    if (
+        model is not None
+        and frame_count >= 2
+        and feature_names is not None
+    ):
+        selected_frames = mask & usable_frames
+
+        if selected_frames.any():
+            X = frame_feature_matrix(
+                lms[selected_frames],
+                feature_names
+            )
+
+            finite_rows = np.isfinite(X).all(axis=1)
+
+            if finite_rows.any():
+                model_classes = getattr(
+                    model,
+                    "classes_",
+                    None
+                )
+
+                if (
+                    model_classes is None
+                    and hasattr(model, "named_steps")
+                ):
+                    final_estimator = model.named_steps.get("clf")
+
+                    if final_estimator is not None:
+                        model_classes = getattr(
+                            final_estimator,
+                            "classes_",
+                            None
+                        )
+
+                if model_classes is not None:
+                    model_classes = list(model_classes)
+
+                    if "Confident" in model_classes:
+                        class_index = model_classes.index("Confident")
+
+                        probabilities = model.predict_proba(
+                            X[finite_rows]
+                        )
+
+                        posture_probability = float(
+                            probabilities[:, class_index].mean()
+                        )
+
+    row = {
+        "participant": participant,
+        "segment": "full_interview",
+        "usable": bool(usable),
+        "duration_s": round(segment_duration, 3),
+        "n_frames": frame_count,
+        "detection_rate": round(detection_rate, 4),
+        "short": bool(short),
+        "shoulder_instability": result.get(
+            "shoulder_instability",
+            np.nan
+        ),
+        "shoulder_tilt_deg": result.get(
+            "shoulder_tilt_deg",
+            np.nan
+        ),
+        "torso_lean_deg": result.get(
+            "torso_lean_deg",
+            np.nan
+        ),
+        "movement_speed": result.get(
+            "movement_speed",
+            np.nan
+        ),
+        "head_height_ratio": result.get(
+            "head_height_ratio",
+            np.nan
+        ),
+        "posture_prob": posture_probability,
+        "module_version": cfg["module_version"],
+        "note": ";".join(notes)
+    }
+
+    return [row]

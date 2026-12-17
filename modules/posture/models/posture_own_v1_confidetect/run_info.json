@@ -1,0 +1,17 @@
+{
+  "code_commit": "no-git",
+  "config_version": "1.0",
+  "module_version": "posture_v0.1",
+  "date": "2026-12-07T23:22:31",
+  "python": "3.12.1",
+  "numpy": "2.2.6",
+  "pandas": "2.2.3",
+  "scikit_learn": "1.6.0",
+  "seed": 42,
+  "script": "14_train_own_model.py",
+  "family": "confidetect_based",
+  "selected": [
+    "base_plus_confidetect",
+    "rf"
+  ]
+}

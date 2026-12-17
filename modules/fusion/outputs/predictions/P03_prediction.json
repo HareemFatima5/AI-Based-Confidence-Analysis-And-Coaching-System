@@ -1,0 +1,113 @@
+{
+  "participant": "P03",
+  "video": "D:\\FYP Project Code\\AI-Based-Confidence-Analysis-And-Coaching-System\\Own Data\\P03\\P03_Interview.mp4",
+  "prediction": "High",
+  "final_level": "High",
+  "confidence_score": 0.49823707968505754,
+  "score_type": "weighted model score (not calibrated probability)",
+  "prediction_scores": {
+    "Low": 0.14855982733401008,
+    "Medium": 0.3532030929809324,
+    "High": 0.49823707968505754
+  },
+  "visual_prediction_scores": {
+    "Low": 0.18587535697868796,
+    "Medium": 0.2729246886804952,
+    "High": 0.5411999543408169
+  },
+  "model_contributions": {
+    "posture": {
+      "weight": 0.375,
+      "scores": {
+        "Low": 0.04433084211847389,
+        "Medium": 0.21842950552208837,
+        "High": 0.7372396523594378
+      }
+    },
+    "facial": {
+      "weight": 0.375,
+      "scores": {
+        "Low": 0.32741987183890203,
+        "Medium": 0.32741987183890203,
+        "High": 0.345160256322196
+      }
+    },
+    "audio": {
+      "weight": 0.25,
+      "scores": {
+        "Low": 0.03661323839997645,
+        "Medium": 0.594038305882244,
+        "High": 0.36934845571777947
+      }
+    }
+  },
+  "factor_groups": {
+    "facial": [
+      "Eye gaze direction and eye-contact proxy",
+      "Head pitch, yaw and roll",
+      "Facial action features: smile, frown, jaw, brows and blink/squint"
+    ],
+    "posture": [
+      "eye_shoulder_y_ratio",
+      "shoulder_y_diff",
+      "nose_eye_center_offset_x",
+      "shoulder_span",
+      "eye_distance",
+      "head_tilt_angle",
+      "eye_distance_ratio",
+      "shoulder_slope"
+    ],
+    "audio": [
+      "Pitch variation",
+      "Loudness",
+      "Pauses",
+      "Speech rate",
+      "Filler rate"
+    ]
+  },
+  "audio": {
+    "status": "development",
+    "prediction": 2.3327352173178033,
+    "level_scores": {
+      "Low": 0.03661323839997645,
+      "Neutral": 0.594038305882244,
+      "Confident": 0.36934845571777947
+    },
+    "model_status": "failed_test_evaluation",
+    "windows_used": 64,
+    "weight": 0.25,
+    "score_mapping": "linear adjacent-class weights from 1=Low, 2=Medium, 3=High",
+    "warnings": [
+      "NOT A VALIDATED MODEL: it did not pass its checks. Do not treat this number as a reliable confidence score.",
+      "feature 'pause_mean_s' = 1.47 is outside the training range [0, 1.41]",
+      "feature 'pause_mean_s' = 1.58 is outside the training range [0, 1.41]",
+      "feature 'pause_mean_s' = 1.53 is outside the training range [0, 1.41]",
+      "feature 'pause_mean_s' = 1.43 is outside the training range [0, 1.41]"
+    ],
+    "reason": null,
+    "audio_source": "separate_upload"
+  },
+  "windows_total": 64,
+  "windows_scored": 64,
+  "facial_frames_detected": 3235,
+  "facial_frames_sampled": 3253,
+  "fusion_method": "Untrained weighted late decision fusion (facial 37.5%, posture 37.5%, audio 25%; available streams renormalized)",
+  "nominal_weights": {
+    "facial": 0.375,
+    "posture": 0.375,
+    "audio": 0.25
+  },
+  "active_weights": {
+    "posture": 0.375,
+    "facial": 0.375,
+    "audio": 0.25
+  },
+  "facial_model_classes": {
+    "0": "not_confident",
+    "1": "confident"
+  },
+  "posture_model": "posture_v0.1",
+  "posture_training_data": "ConfiDetect posture table",
+  "note": "No fusion classifier is trained or loaded. Facial, posture, and audio model scores are combined by a fixed weighted late vote; unavailable streams have their weights renormalized across available streams. Facial not-confident probability is split equally between Low and Medium. Audio estimates map linearly from 1-3 to class scores; audio and posture scores are exploratory and not calibrated confidence probabilities.",
+  "window_output_csv": "D:\\FYP Project Code\\AI-Based-Confidence-Analysis-And-Coaching-System\\modules\\fusion\\outputs\\predictions\\P03_windows.csv"
+}

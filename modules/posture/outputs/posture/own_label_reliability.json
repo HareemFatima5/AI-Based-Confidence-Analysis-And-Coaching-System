@@ -1,0 +1,23 @@
+{
+  "n_videos": 5,
+  "n_included": 5,
+  "class_counts_final": {
+    "Neutral": 3,
+    "Low": 1,
+    "Confident": 1
+  },
+  "excluded": [],
+  "agreement_types": {
+    "unanimous": 3,
+    "majority": 1,
+    "all_differ": 1
+  },
+  "pairwise_percent_agreement": 0.6666666666666666,
+  "icc": {
+    "icc_single": 0.5000000000000001,
+    "icc_average": 0.7500000000000001,
+    "n_subjects": 5,
+    "n_raters": 3
+  },
+  "icc_target": 0.5
+}

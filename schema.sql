@@ -30,3 +30,18 @@ CREATE TABLE IF NOT EXISTS password_resets (
   expires_at TIMESTAMPTZ NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS analysis_sessions (
+ id UUID PRIMARY KEY,
+ user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ session_type TEXT NOT NULL CHECK (session_type IN ('baseline','interview','presentation','viva','general')),
+ status TEXT NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','processing','completed','failed')),
+ video_path TEXT NOT NULL,
+ audio_path TEXT,
+ consent BOOLEAN NOT NULL,
+ result JSONB,
+ error TEXT,
+ created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+ completed_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS analysis_sessions_user_idx ON analysis_sessions(user_id,created_at DESC);

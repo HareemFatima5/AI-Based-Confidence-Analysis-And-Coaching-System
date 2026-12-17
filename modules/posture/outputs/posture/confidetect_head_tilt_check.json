@@ -1,0 +1,13 @@
+{
+  "n_valid_head_tilt": 5949,
+  "n_missing_head_tilt": 0,
+  "share_abs_above_90": 0.09278870398386284,
+  "head_direction_for_abs_above_90": {
+    "Center": 552
+  },
+  "head_direction_for_abs_below_or_equal_90": {
+    "Looking Straight": 4323,
+    "Looking Left": 654,
+    "Looking Right": 420
+  }
+}

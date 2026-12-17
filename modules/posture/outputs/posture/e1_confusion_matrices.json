@@ -1,0 +1,146 @@
+{
+  "upper_body_blocked": {
+    "labels": [
+      "Confident",
+      "Low",
+      "Neutral"
+    ],
+    "matrix": [
+      [
+        2928,
+        123,
+        81
+      ],
+      [
+        449,
+        462,
+        244
+      ],
+      [
+        447,
+        146,
+        1069
+      ]
+    ]
+  },
+  "upper_body_shuffled": {
+    "labels": [
+      "Confident",
+      "Low",
+      "Neutral"
+    ],
+    "matrix": [
+      [
+        3055,
+        34,
+        43
+      ],
+      [
+        179,
+        917,
+        59
+      ],
+      [
+        283,
+        48,
+        1331
+      ]
+    ]
+  },
+  "no_hip_blocked": {
+    "labels": [
+      "Confident",
+      "Low",
+      "Neutral"
+    ],
+    "matrix": [
+      [
+        3122,
+        0,
+        10
+      ],
+      [
+        1,
+        1089,
+        65
+      ],
+      [
+        140,
+        24,
+        1498
+      ]
+    ]
+  },
+  "no_hip_shuffled": {
+    "labels": [
+      "Confident",
+      "Low",
+      "Neutral"
+    ],
+    "matrix": [
+      [
+        3120,
+        0,
+        12
+      ],
+      [
+        1,
+        1147,
+        7
+      ],
+      [
+        48,
+        2,
+        1612
+      ]
+    ]
+  },
+  "full_blocked": {
+    "labels": [
+      "Confident",
+      "Low",
+      "Neutral"
+    ],
+    "matrix": [
+      [
+        3122,
+        0,
+        10
+      ],
+      [
+        12,
+        1076,
+        67
+      ],
+      [
+        195,
+        22,
+        1445
+      ]
+    ]
+  },
+  "full_shuffled": {
+    "labels": [
+      "Confident",
+      "Low",
+      "Neutral"
+    ],
+    "matrix": [
+      [
+        3118,
+        0,
+        14
+      ],
+      [
+        1,
+        1146,
+        8
+      ],
+      [
+        60,
+        3,
+        1599
+      ]
+    ]
+  }
+}

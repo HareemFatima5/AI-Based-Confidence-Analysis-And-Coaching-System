@@ -1,0 +1,65 @@
+{
+  "model": "LogisticRegression",
+  "fusion_type": "late decision-level fusion",
+  "features": [
+    "facial_low",
+    "facial_medium",
+    "facial_high",
+    "posture_low",
+    "posture_medium",
+    "posture_high"
+  ],
+  "target": "Low / Neutral / Confident",
+  "display_labels": {
+    "Low": "Low",
+    "Neutral": "Medium",
+    "Confident": "High"
+  },
+  "n_participants": 5,
+  "participant_class_counts": {
+    "Low": 1,
+    "Neutral": 3,
+    "Confident": 1
+  },
+  "validation": "leave-one-participant-out",
+  "folds": [
+    {
+      "held_out": "P01",
+      "status": "skipped_missing_training_class",
+      "training_classes": [
+        "Confident",
+        "Neutral"
+      ]
+    },
+    {
+      "held_out": "P02",
+      "status": "predicted"
+    },
+    {
+      "held_out": "P03",
+      "status": "skipped_missing_training_class",
+      "training_classes": [
+        "Low",
+        "Neutral"
+      ]
+    },
+    {
+      "held_out": "P04",
+      "status": "predicted"
+    },
+    {
+      "held_out": "P05",
+      "status": "predicted"
+    }
+  ],
+  "all_participant_folds_trainable": false,
+  "macro_f1": null,
+  "confusion_matrix": null,
+  "limitations": [
+    "Only five participants are currently labeled; Low and Confident have one participant each.",
+    "Some leave-one-participant-out folds cannot train all three classes and are skipped.",
+    "The Indian facial model is binary; facial Low and Medium inputs split its not-confident score equally.",
+    "Facial model probabilities are not calibrated against the posture dataset's labels.",
+    "Logistic Regression fusion probabilities need validation on additional participants."
+  ]
+}

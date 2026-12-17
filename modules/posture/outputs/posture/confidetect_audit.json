@@ -1,0 +1,73 @@
+{
+  "n_rows": 5949,
+  "n_columns": 19,
+  "missing_total": 0,
+  "duplicate_rows": 0,
+  "class_counts": {
+    "Confident": 3132,
+    "Neutral": 1662,
+    "Low": 1155
+  },
+  "class_share": {
+    "Confident": 0.5264750378214826,
+    "Neutral": 0.2793746848209783,
+    "Low": 0.1941502773575391
+  },
+  "categorical_levels": {
+    "head_direction": {
+      "Looking Straight": 4323,
+      "Looking Left": 654,
+      "Center": 552,
+      "Looking Right": 420
+    },
+    "arm_position": {
+      "Partially Open": 2981,
+      "Open Arms": 2068,
+      "Closed Arms": 900
+    },
+    "posture": {
+      "Upright": 3521,
+      "Stiff": 2045,
+      "Slouched": 383
+    },
+    "confidence_label": {
+      "Confident": 3132,
+      "Neutral": 1662,
+      "Low": 1155
+    }
+  },
+  "numeric_missing_after_conversion": {
+    "eye_shoulder_y_ratio": 0,
+    "shoulder_y_diff": 0,
+    "wrist_distance_x": 0,
+    "wrist_shoulder_ratio": 0,
+    "nose_eye_center_offset_x": 0,
+    "shoulder_span": 0,
+    "hip_shoulder_y_diff": 0,
+    "body_lean_x": 0,
+    "shoulder_center_x": 0,
+    "hip_center_x": 0,
+    "spine_angle": 0,
+    "eye_distance": 0,
+    "head_tilt_angle": 0,
+    "eye_distance_ratio": 0,
+    "shoulder_slope": 0
+  },
+  "numeric_non_finite": {
+    "eye_shoulder_y_ratio": 0,
+    "shoulder_y_diff": 0,
+    "wrist_distance_x": 0,
+    "wrist_shoulder_ratio": 0,
+    "nose_eye_center_offset_x": 0,
+    "shoulder_span": 0,
+    "hip_shoulder_y_diff": 0,
+    "body_lean_x": 0,
+    "shoulder_center_x": 0,
+    "hip_center_x": 0,
+    "spine_angle": 0,
+    "eye_distance": 0,
+    "head_tilt_angle": 0,
+    "eye_distance_ratio": 0,
+    "shoulder_slope": 0
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "code_commit": "no-git",
+  "config_version": "1.0",
+  "module_version": "posture_v0.1",
+  "date": "2026-12-07T21:50:19",
+  "python": "3.12.1",
+  "numpy": "2.2.6",
+  "pandas": "2.2.3",
+  "scikit_learn": "1.6.0",
+  "seed": 42,
+  "script": "05_compare_models_gpu.py",
+  "cuda": false,
+  "xgboost_cuda": false,
+  "models": [
+    "random_forest",
+    "mlp_torch"
+  ],
+  "evaluation_method": "blocked_row_level_cross_validation",
+  "participant_independent": false
+}

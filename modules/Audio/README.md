@@ -36,24 +36,24 @@ Milestones 1-7 of the audio module, from dataset inspection to a reusable infere
     models/                        audio_model.joblib, model_config.json
     reports/                       dataset_inspection, preprocessing, features, evaluation
 
-## Windows CMD: setup (run inside the confidence_audio folder)
-    python -m venv .venv
-    .venv\Scripts\activate.bat
-    pip install -r requirements.txt
-    REM optional, for filler words / words per minute (needs internet to download the Whisper model):
-    pip install -r requirements-whisper.txt
+## Windows setup
+From the project root, install dependencies from the one shared requirements file, then enter the Audio module for its scripts and notebooks:
 
-## Windows CMD: one command for everything (recommended)
+    python -m pip install -r requirements.txt
+    cd modules\Audio
+
+The Whisper package is included. Its `base.en` model downloads the first time audio inference runs and needs internet access.
+
+## Windows CMD: one command for everything (recommended; run from modules\Audio)
     python scripts\run_all.py
 Runs Milestones 1-6 and an inference smoke test, stops at the first problem, and prints OK / FAILED per step
 (about 2-8 minutes). Options: `--whisper off`, `--from-step 4`.
 
 ## Tested environment
-Verified in a brand-new Python 3.12 virtual environment created from `requirements.txt` (Linux).
-The exact versions are in `requirements-tested.txt`. Newer library versions changed the cross-validation numbers by at most 0.002 MAE and did not change any conclusion.
+The saved audio model metadata records Python 3.13 and scikit-learn 1.6.1. The shared project environment uses scikit-learn 1.8.0 for the visual models; audio inference reports a version warning when these versions differ.
 Not tested: Windows, other Python versions, Google Colab.
 
-## Windows CMD: run the milestones one by one
+## Windows CMD: run the milestones one by one (from modules\Audio)
     python scripts\01_inspect_dataset.py
     python scripts\02_preprocess_audio.py
     python scripts\03_extract_features.py            (add  --whisper off  to skip Whisper)
@@ -62,32 +62,36 @@ Not tested: Windows, other Python versions, Google Colab.
     python scripts\06_evaluate_model.py
     python scripts\07_predict_audio.py data\raw\audioFiles_with_ids\audio__AlGore_20069469920.wav
     python scripts\07_predict_audio.py <file.wav> --allow-development-model
-    REM Whisper is used automatically when the saved model needs speech-rate / filler features (pip install faster-whisper)
+    REM Whisper is installed through the shared root requirements file and is used for speech-rate / filler features.
 
 ## Windows CMD: check Whisper's filler counts against your own counting (proposal requirement)
     python scripts\check_fillers.py --make-sheet      (writes a blind sheet + key into reports\features\filler_check\)
     REM listen to the 20 clips, fill in manual_filler_count (see README_filler_check.txt), then:
     python scripts\check_fillers.py --compare
 
-## Windows CMD: notebooks
+## Windows CMD: notebooks (from modules\Audio)
     jupyter notebook notebooks\00_all_milestones.ipynb
 Then choose Kernel > Restart & Run All (about 5-10 minutes).
 
 ## Google Colab
-Put these cells at the very top of `00_all_milestones.ipynb`, run them, then choose Runtime > Run all.
+Upload the full project folder so its shared root `requirements.txt` is available. Install packages from the project root, then open `modules/Audio/notebooks/00_all_milestones.ipynb` and choose Runtime > Run all.
+
+    %cd /content/AI-Based-Confidence-Analysis-And-Coaching-System
+    %pip install -r requirements.txt
+
+Put these data-upload cells at the very top of the notebook before running it:
 
     from google.colab import files
     import zipfile, os, shutil
     uploaded = files.upload()                      # choose your dataset zip (any file name)
     zip_name = next(iter(uploaded))
-    os.makedirs("/content/confidence_audio/data/raw", exist_ok=True)
+    os.makedirs("/content/AI-Based-Confidence-Analysis-And-Coaching-System/modules/Audio/data/raw", exist_ok=True)
     with zipfile.ZipFile(zip_name) as z:
-        z.extractall("/content/confidence_audio/data/raw")
-    shutil.rmtree("/content/confidence_audio/data/raw/__MACOSX", ignore_errors=True)
-    %cd /content/confidence_audio
+        z.extractall("/content/AI-Based-Confidence-Analysis-And-Coaching-System/modules/Audio/data/raw")
+    shutil.rmtree("/content/AI-Based-Confidence-Analysis-And-Coaching-System/modules/Audio/data/raw/__MACOSX", ignore_errors=True)
+    %cd /content/AI-Based-Confidence-Analysis-And-Coaching-System/modules/Audio
 
-Optional (filler words and words per minute): in another cell run `%pip install faster-whisper`, restart the session, run the cells above again, then Run all.
-Whisper runs on the CPU by default (works with or without a GPU). After the run, check `reports/features/feature_validation.json`:
+Whisper runs on the CPU by default (works with or without a GPU). After the run, check `modules/Audio/reports/features/feature_validation.json`:
 `whisper_files_transcribed` should be 253. If it is 0, `whisper_first_error` shows the real reason.
-Colab deletes files when the session ends: download `reports/`, `models/` and `data/processed/*.csv` (zip them) before you leave.
-To use the scripts or the per-milestone notebooks on Colab, upload the whole project folder instead, then run `%cd /content/confidence_audio` and `!python scripts/run_all.py`.
+Colab deletes files when the session ends: download `modules/Audio/reports/`, `modules/Audio/models/` and `modules/Audio/data/processed/*.csv` before you leave.
+To run the scripts or the per-milestone notebooks on Colab, change directory to `modules/Audio` after installing the root requirements.

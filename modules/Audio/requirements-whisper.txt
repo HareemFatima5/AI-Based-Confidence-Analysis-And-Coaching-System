@@ -1,3 +1,0 @@
-# OPTIONAL: needed only for transcript features (words per minute, filler words).
-# Needs internet the first time to download the Whisper model.
-faster-whisper>=1.0

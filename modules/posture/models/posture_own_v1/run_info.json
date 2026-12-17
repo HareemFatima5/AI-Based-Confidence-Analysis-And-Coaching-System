@@ -1,0 +1,17 @@
+{
+  "code_commit": "ea824a57eea3e33a15519b4d19bb684cab6c248a",
+  "config_version": "1.0",
+  "module_version": "posture_v0.1",
+  "date": "2026-12-09T19:30:43",
+  "python": "3.14.3",
+  "numpy": "2.5.5",
+  "pandas": "3.1.2",
+  "scikit_learn": "1.8.0",
+  "seed": 42,
+  "script": "14_train_own_model.py",
+  "family": "independent",
+  "selected": [
+    "base",
+    "logreg"
+  ]
+}

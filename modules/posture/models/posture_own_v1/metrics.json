@@ -1,0 +1,15 @@
+{
+  "model": "logreg",
+  "n_features": 9,
+  "video_macro_f1": 0.16666666666666666,
+  "video_f1_ci_low": 0.0,
+  "video_f1_ci_high": 0.5714285714285714,
+  "video_accuracy": 0.2,
+  "video_balanced_accuracy": 0.1111111111111111,
+  "window_macro_f1": 0.17447199265381083,
+  "majority_video_macro_f1": 0.25,
+  "n_videos": 5,
+  "n_windows": 351,
+  "feature_set": "base",
+  "family": "independent"
+}

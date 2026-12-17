@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
+import Workspace from './Workspace.jsx'
 import './styles.css'
 
 const GOALS = [['interview', 'Job interviews'], ['viva', 'Viva and oral exams'], ['presentation', 'Class presentations'], ['public', 'Public speaking']]
@@ -288,6 +289,7 @@ export default function App() {
   if (view === 'signup') return <Signup goLogin={toLogin} />
   if (view === 'forgot') return <Forgot goLogin={toLogin} />
   if (view === 'reset') return <Reset token={tok} goLogin={toLogin} done={() => { setFlash({ t: 'ok', m: 'Password updated. Log in with your new password.' }); setView('login') }} />
-  if (view === 'app' && user) return <Dashboard user={user} onOut={async () => { await api('logout', {}); setUser(null); setView('login') }} />
+  if (view === 'app' && user) return <Workspace user={user} onOut={async () => { await api('logout', {}); setUser(null); setView('login') }} />
   return <Login flash={flash} goSignup={() => setView('signup')} goForgot={() => setView('forgot')} onAuth={async () => { setUser(await api('me')); setView('app') }} />
 }
+

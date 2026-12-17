@@ -1,0 +1,6 @@
+participant,label,video,duration_s,pose_detect_rate,n_speakers,speaker_similarity,participant_speaks,windows_total,windows_valid,status
+P01,Low,P01_Interview.mp4,389.9,1.0,,,,77,77,ok
+P02,Neutral,P02_Interview.mp4,265.5,1.0,,,,52,52,ok
+P03,Confident,P03_Interview.mp4,325.2,0.995,,,,64,64,ok
+P04,Neutral,P04_Interview.mp4,516.5,1.0,,,,102,102,ok
+P05,Neutral,P05_Interview.mp4,286.1,1.0,,,,56,56,ok

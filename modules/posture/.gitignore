@@ -1,7 +1,0 @@
-data/
-outputs/
-logs/
-__pycache__/
-.pytest_cache/
-*.mp4
-*.task

@@ -1,17 +1,9 @@
-"""Kaggle-ready Indian visual model trainer.
-
-The source dataset has frame-level binary labels (0/1). This trains a
-preliminary binary classifier from MediaPipe face features; it does not
-produce low/medium/high labels.
-"""
 from __future__ import annotations
 
 import json
-import os
+import argparse
 import re
-import shutil
-import urllib.request
-import zipfile
+import sys
 from pathlib import Path
 
 import cv2
@@ -19,6 +11,7 @@ import joblib
 import mediapipe as mp
 import numpy as np
 import pandas as pd
+import sklearn
 from sklearn.ensemble import ExtraTreesClassifier, RandomForestClassifier
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
@@ -33,22 +26,15 @@ from sklearn.model_selection import StratifiedGroupKFold
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
-# Kaggle input is discovered automatically. Set DATASET_ROOT to override.
-DATASET_ROOT = os.environ.get("DATASET_ROOT", "").strip()
-OUTPUT_DIR = Path(os.environ.get("OUTPUT_DIR", "/kaggle/working/indian_facial_model_v0.1"))
-MODEL_PATH_OVERRIDE = os.environ.get("FACE_MODEL_PATH", "").strip()
-MODEL_URL = (
-    "https://storage.googleapis.com/mediapipe-models/face_landmarker/"
-    "face_landmarker/float16/1/face_landmarker.task"
-)
+REPO_ROOT = Path(__file__).resolve().parents[2]
+FACIAL_MODEL_DIR = REPO_ROOT / "modules" / "facial" / "models" / "indian_facial_model_v0.1"
+
+DEFAULT_DATASET_ROOT = REPO_ROOT / "Indian Data"
+DEFAULT_OUTPUT_DIR = FACIAL_MODEL_DIR
+DEFAULT_FACE_MODEL = FACIAL_MODEL_DIR / "face_landmarker.task"
 RANDOM_SEED = 42
 N_SPLITS = 5
 VERSION = "indian_facial_binary_v0.1"
-try:
-    REPO_ROOT = Path(__file__).resolve().parents[2]
-except NameError:
-    REPO_ROOT = Path.cwd()
-
 ACTION_NAMES = [
     "mouthSmileLeft", "mouthSmileRight", "mouthFrownLeft", "mouthFrownRight",
     "jawOpen", "browInnerUp", "browDownLeft", "browDownRight",
@@ -66,40 +52,25 @@ POSE_MODEL = np.array([
 ], dtype=np.float64)
 
 
-def find_dataset_root() -> Path:
-    if DATASET_ROOT:
-        root = Path(DATASET_ROOT)
-        if (root / "candidate_frames").is_dir() and (root / "labeled_dataset").is_dir():
-            return root
-        raise FileNotFoundError(
-            "DATASET_ROOT must contain candidate_frames/ and labeled_dataset/."
-        )
-    roots = [Path("/kaggle/input"), Path.cwd(), REPO_ROOT]
-    for search_root in roots:
-        if not search_root.exists():
-            continue
-        for labels_dir in search_root.rglob("labeled_dataset"):
-            if (labels_dir.parent / "candidate_frames").is_dir():
-                return labels_dir.parent
-        if (search_root / "candidate_frames").is_dir() and (search_root / "labeled_dataset").is_dir():
-            return search_root
+def find_dataset_root(dataset_root: Path) -> Path:
+    root = Path(dataset_root).expanduser().resolve()
+    if (root / "candidate_frames").is_dir() and (root / "labeled_dataset").is_dir():
+        return root
     raise FileNotFoundError(
-        "Could not find Indian Data with candidate_frames/ and labeled_dataset/. "
-        "Attach the dataset to Kaggle or set DATASET_ROOT."
+        "Indian dataset folder must contain candidate_frames/ and labeled_dataset/. "
+        f"Checked: {root}"
     )
 
 
-def get_face_model(dataset_root: Path) -> Path:
-    if MODEL_PATH_OVERRIDE and Path(MODEL_PATH_OVERRIDE).is_file():
-        return Path(MODEL_PATH_OVERRIDE)
+def get_face_model(dataset_root: Path, model_path: Path) -> Path:
+    if model_path.is_file():
+        return model_path.resolve()
     for path in dataset_root.rglob("face_landmarker.task"):
         return path
-    path = Path("/kaggle/working/face_landmarker.task")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if not path.exists():
-        print("Downloading MediaPipe Face Landmarker task model...")
-        urllib.request.urlretrieve(MODEL_URL, path)
-    return path
+    raise FileNotFoundError(
+        "Face Landmarker task file not found. Put face_landmarker.task in the "
+        "facial model folder or pass its path with --face-model."
+    )
 
 
 def make_landmarker(model_path: Path):
@@ -247,7 +218,7 @@ def load_label_rows(dataset_root: Path) -> tuple[pd.DataFrame, dict]:
             })
     data = pd.DataFrame(records).drop_duplicates(["candidate_id", "frame_name"])
     if data.empty:
-        raise ValueError("No usable labeled frames found. Check the Kaggle dataset layout.")
+        raise ValueError("No usable labeled frames found. Check the local dataset layout and labels.")
     return data, audit
 
 
@@ -300,15 +271,37 @@ def evaluate_model(name, estimator, X, y, groups):
 
 
 def main():
-    dataset_root = find_dataset_root()
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    global N_SPLITS
+    parser = argparse.ArgumentParser(
+        description="Train the local Indian dataset's binary facial model."
+    )
+    parser.add_argument("--dataset-root", type=Path, default=DEFAULT_DATASET_ROOT,
+                        help="Folder containing candidate_frames and labeled_dataset.")
+    parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR,
+                        help="Folder where the trained model and reports are saved.")
+    parser.add_argument("--face-model", type=Path, default=DEFAULT_FACE_MODEL,
+                        help="Path to face_landmarker.task.")
+    parser.add_argument("--n-splits", type=int, default=N_SPLITS)
+    args = parser.parse_args()
+    if args.n_splits < 2:
+        parser.error("--n-splits must be at least 2")
+
+    dataset_root_arg = args.dataset_root.expanduser().resolve()
+    output_dir = args.output_dir.expanduser().resolve()
+    face_model_arg = args.face_model.expanduser().resolve()
+    N_SPLITS = args.n_splits
+
+    dataset_root = find_dataset_root(dataset_root_arg)
+    output_dir.mkdir(parents=True, exist_ok=True)
     print(f"Dataset: {dataset_root}")
+    print(f"Output directory: {output_dir}")
     labels, audit = load_label_rows(dataset_root)
     print(f"Mapped labeled frames: {len(labels)}")
     print(f"Label counts: {labels['label'].value_counts().sort_index().to_dict()}")
     print(f"Input audit: {json.dumps(audit, indent=2)}")
 
-    model_path = get_face_model(dataset_root)
+    model_path = get_face_model(dataset_root, face_model_arg)
+    print(f"Face Landmarker task: {model_path}")
     landmarker = make_landmarker(model_path)
     feature_rows, undetected = [], 0
     try:
@@ -364,6 +357,10 @@ def main():
     class_names = {"0": "not_confident", "1": "confident"}
     metrics = {
         "model_version": VERSION,
+        "python_version": sys.version.split()[0],
+        "scikit_learn_version": sklearn.__version__,
+        "opencv_version": cv2.__version__,
+        "mediapipe_version": mp.__version__,
         "target": "dataset binary label",
         "class_mapping": class_names,
         "dataset": "Indian Candidate Confidence Level Estimation",
@@ -387,15 +384,10 @@ def main():
             target_names=["not_confident", "confident"],
             output_dict=True, zero_division=0,
         ),
-        "feature_columns": FEATURE_COLUMNS,
-        "limitations": [
-            "This source dataset supplies binary labels only; it cannot train low/medium/high classes.",
-            "The dataset documentation says labels were assigned from facial expression, face direction, and eye movement cues, so this is feasibility evidence rather than independent ground truth.",
-            "Evaluation holds out candidate identities; it is still a small dataset with 21 candidates.",
-        ],
+        "feature_columns": FEATURE_COLUMNS
     }
-    joblib.dump(final_model, OUTPUT_DIR / "facial_model.joblib")
-    (OUTPUT_DIR / "model_meta.json").write_text(json.dumps({
+    joblib.dump(final_model, output_dir / "facial_model.joblib")
+    (output_dir / "model_meta.json").write_text(json.dumps({
         "model_version": VERSION,
         "model_type": best_name,
         "feature_columns": FEATURE_COLUMNS,
@@ -403,11 +395,11 @@ def main():
         "class_names": class_names,
         "prediction_unit": "frame; aggregate frame probabilities over each video segment",
     }, indent=2), encoding="utf-8")
-    (OUTPUT_DIR / "metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
+    (output_dir / "metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
     frame_data.assign(
         oof_prediction=best["predictions"],
         probability_confident=best["probabilities"],
-    ).to_csv(OUTPUT_DIR / "out_of_fold_frame_predictions.csv", index=False)
+    ).to_csv(output_dir / "out_of_fold_frame_predictions.csv", index=False)
 
     readme = """Indian visual model v0.1
 Binary classifier: 0 = not_confident, 1 = confident.
@@ -420,19 +412,11 @@ over each answer segment for a segment-level result.
 The source dataset's labels were assigned from visual cues, so this artifact is
 a preliminary binary feasibility model, not a validated three-level measure.
 """
-    (OUTPUT_DIR / "README.txt").write_text(readme, encoding="utf-8")
-
-    zip_path = OUTPUT_DIR.parent / "indian_facial_model_v0.1.zip"
-    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as archive:
-        for filename in ("facial_model.joblib", "model_meta.json", "metrics.json", "README.txt"):
-            path = OUTPUT_DIR / filename
-            archive.write(path, arcname=f"{OUTPUT_DIR.name}/{path.name}")
-    print("\nSaved model bundle:", zip_path)
-    try:
-        from IPython.display import FileLink, display
-        display(FileLink(str(zip_path)))
-    except ImportError:
-        print("Download the ZIP from the Kaggle notebook Output panel.")
+    (output_dir / "README.txt").write_text(readme, encoding="utf-8")
+    print("\nTraining complete.")
+    print("Saved classifier:", output_dir / "facial_model.joblib")
+    print("Saved metadata:", output_dir / "model_meta.json")
+    print("Saved metrics:", output_dir / "metrics.json")
 
 
 if __name__ == "__main__":

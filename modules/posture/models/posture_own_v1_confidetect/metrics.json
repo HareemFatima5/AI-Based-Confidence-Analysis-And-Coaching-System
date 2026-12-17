@@ -1,0 +1,15 @@
+{
+  "model": "rf",
+  "n_features": 12,
+  "video_macro_f1": 0.2857142857142857,
+  "video_f1_ci_low": 0.13333333333333333,
+  "video_f1_ci_high": 1.0,
+  "video_accuracy": 0.6,
+  "video_balanced_accuracy": 0.3333333333333333,
+  "window_macro_f1": 0.27411842980705253,
+  "majority_video_macro_f1": 0.25,
+  "n_videos": 5,
+  "n_windows": 351,
+  "feature_set": "base_plus_confidetect",
+  "family": "confidetect_based"
+}

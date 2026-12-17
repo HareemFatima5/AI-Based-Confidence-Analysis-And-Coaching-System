@@ -1,9 +1,29 @@
 {
-  "status": "feasibility only",
+  "status": "exploratory_feasibility_evaluation",
+  "dataset": "ConfiDetect posture table",
   "feature_set": "upper_body",
+  "features": [
+    "eye_shoulder_y_ratio",
+    "shoulder_y_diff",
+    "nose_eye_center_offset_x",
+    "shoulder_span",
+    "eye_distance",
+    "head_tilt_angle",
+    "eye_distance_ratio",
+    "shoulder_slope"
+  ],
   "n_features": 8,
-  "blocked_cv_macro_f1": 0.6743068141224621,
-  "blocked_cv_ci_low": 0.6602494927074217,
-  "blocked_cv_ci_high": 0.6877613914688312,
-  "majority_macro_f1": 0.22993062438057485
+  "n_training_rows": 5949,
+  "class_counts": {
+    "Confident": 3132,
+    "Neutral": 1662,
+    "Low": 1155
+  },
+  "exact_duplicate_rows": 0,
+  "evaluation_method": "blocked_row_level_cross_validation",
+  "evaluation_unit": "individual_dataset_rows",
+  "participant_independent": false,
+  "blocked_cv_macro_f1": 0.677132079467106,
+  "majority_macro_f1": 0.22993062438057485,
+  "n_folds": 10
 }
