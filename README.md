@@ -415,3 +415,14 @@ unavailable, never as Low. The summary clearly identifies the result as an
 experimental estimate of observed delivery rather than a validated assessment
 of internal confidence. No new thresholds, model training, or score changes
 are introduced by this UI translation.
+
+## Pakistani student external evaluation
+
+For a separate, local evaluation of the existing confidence models using your
+Pakistani English-speaking student recordings, see
+[docs/PAKISTANI_STUDENT_EVALUATION.md](docs/PAKISTANI_STUDENT_EVALUATION.md).
+The offline `python -m modules.evaluation` pipeline checks participant splits,
+runs saved inference, and reports class metrics, continuous audio rating
+error, word error rate, behavior-specific coaching agreement and missing
+prediction coverage. It does not retrain the models or alter the app, and
+stores private inputs/reports in ignored local folders.

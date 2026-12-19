@@ -11,3 +11,7 @@ frontend/dist/
 private_uploads/
 modules/fusion/outputs/web/
 .venv*/
+
+# Private Pakistani-student evaluation inputs/outputs
+evaluation_data/
+evaluation_outputs/
