@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -23,7 +24,8 @@ sys.path.insert(0, str(ROOT / "modules" / "posture"))
 LEVELS = ("Low", "Neutral", "Confident")
 DISPLAY = {"Low": "Low", "Neutral": "Medium", "Confident": "High"}
 AUDIO_WEIGHT = 0.25
-ALLOW_EXPERIMENTAL_AUDIO = True
+ALLOW_EXPERIMENTAL_AUDIO = os.getenv('ALLOW_EXPERIMENTAL_AUDIO', '0') == '1'
+from modules.coaching.metrics import summarize, finite, SPECS
 
 
 
@@ -117,6 +119,8 @@ def analyze_audio_track(video: Path, rows, separate_audio: Path | None = None):
 
         audio_model, audio_config, _load_error = load_artifacts()
         audio_importance = ranked_feature_importance(audio_model, audio_config.get("features", [])) if audio_model and audio_config else []
+        empty["feature_importance"] = audio_importance
+        empty["feature_importance_scope"] = "global model-level ranking; not a per-window causal explanation"
         with tempfile.TemporaryDirectory(prefix="conficoach_audio_") as tmp:
             tmp_dir = Path(tmp)
             wav_path = tmp_dir / "session_audio.wav"
@@ -131,6 +135,12 @@ def analyze_audio_track(video: Path, rows, separate_audio: Path | None = None):
             samples, sample_rate = sf.read(str(wav_path), dtype="float32", always_2d=False)
             if samples.ndim > 1:
                 samples = samples.mean(axis=1)
+            # Separate recordings have their own clock and must not be fused with video.
+            if separate_audio is not None:
+                duration = len(samples) / sample_rate
+                rows[:] = [{"w_start": float(start), "w_end": float(min(start + 10, duration))}
+                           for start in np.arange(0, max(duration - 3, 0) + 1e-9, 5)
+                           if min(start + 10, duration) - start >= 3]
             chunk_path = tmp_dir / "audio_window.wav"
             predictions, mapped, warnings, model_status = [], [], [], None
             range_diagnostics = []
@@ -160,7 +170,7 @@ def analyze_audio_track(video: Path, rows, separate_audio: Path | None = None):
                 row["audio_eligible_for_validated_fusion"] = bool(
                     audio_result.get("eligible_for_validated_fusion", False))
                 for name, value in audio_result.get("features", {}).items():
-                    row[f"audio_feature_{name}"] = value
+                    row[f"audio_feature_{name}"] = finite(value)
                 for diagnostic in audio_result.get("out_of_range_features", []):
                     range_diagnostics.append({**diagnostic, "window": row.get("window"),
                                               "start_s": row.get("w_start"), "end_s": row.get("w_end")})
@@ -180,7 +190,7 @@ def analyze_audio_track(video: Path, rows, separate_audio: Path | None = None):
                 row["audio_low"] = level_scores["Low"]
                 row["audio_medium"] = level_scores["Neutral"]
                 row["audio_high"] = level_scores["Confident"]
-                if "fusion_low" in row:
+                if separate_audio is None and "fusion_low" in row:
                     row["visual_prediction"] = row.get("prediction")
                     for level, key in (("Low", "low"), ("Neutral", "medium"), ("Confident", "high")):
                         row[f"multimodal_{key}"] = (1.0 - AUDIO_WEIGHT) * float(row[f"fusion_{key}"]) + AUDIO_WEIGHT * level_scores[level]
@@ -210,7 +220,9 @@ def analyze_audio_track(video: Path, rows, separate_audio: Path | None = None):
                 },
             })
             if not predictions:
-                empty["reason"] = "Audio was converted, but the audio model returned no usable window estimates."
+                if any(finite(r.get("audio_feature_speech_span_s")) is not None for r in rows):
+                    empty["status"] = "features_only"
+                empty["reason"] = "Descriptive features may be available; no eligible audio confidence prediction."
                 return empty
             means = {name: float(np.mean([d[name] for d in mapped])) for name in ("Low", "Neutral", "Confident")}
             return {**empty, "status": "development" if experimental_used or model_status != "usable" else "ok",
@@ -284,12 +296,37 @@ def face_window_probability(rows, model, meta):
         return None
     p_not, p_yes = [], []
     for row in rows:
+        if not all(finite(row.get(key)) is not None for key in meta["feature_columns"]):
+            continue
         not_confident, confident = get_face_probability(model, meta, row)
-        p_not.append(not_confident)
-        p_yes.append(confident)
+        if finite(not_confident) is not None and finite(confident) is not None:
+            p_not.append(not_confident)
+            p_yes.append(confident)
+    if not p_not:
+        return None
     return {"p_not_confident": float(np.mean(p_not)),
             "p_confident": float(np.mean(p_yes)),
-            "n_face_frames": len(rows)}
+            "n_face_frames": len(p_not)}
+
+
+def facial_measurements(rows):
+    valid = [row for row in rows if finite(row.get("eye_contact_proxy")) is not None]
+    result = {"facial_detection_rate": len(valid) / max(1, len(rows)), "facial_valid_frames": len(valid)}
+    if not valid:
+        return result
+    result["facial_feature_eye_contact_ratio"] = float(np.mean([r["eye_contact_proxy"] for r in valid]))
+    gazes = [[r["gaze_offset_x"], r["gaze_offset_y"]] for r in valid
+             if all(finite(r.get(k)) is not None for k in ("gaze_offset_x", "gaze_offset_y"))]
+    result["facial_gaze_frames"] = len(gazes)
+    if gazes:
+        g = np.asarray(gazes, dtype=float)
+        result["facial_feature_gaze_variability"] = float(np.linalg.norm(g-g.mean(axis=0),axis=1).mean())
+    for axis in ("yaw", "pitch"):
+        vals = [v for r in valid if (v := finite(r.get(axis + "_deg"))) is not None]
+        result[f"facial_{axis}_frames"] = len(vals)
+        if vals:
+            result[f"facial_feature_{axis}_std_deg"] = float(np.std(vals))
+    return result
 
 
 
@@ -391,7 +428,12 @@ def predict_video(video: Path, participant: str, out_dir: Path,
     for index, window in enumerate(windows):
         start, end = float(window["w_start"]), float(window["w_end"])
         in_window = [row for row in face_frames if start <= row["t_s"] < end]
-        face_result = face_window_probability(in_window, face_model, face_meta)
+        measures = facial_measurements(in_window)
+        measures["posture_detection_rate"] = finite(window.get("detection_rate"))
+        for feature in SPECS["posture"]:
+            measures[f"posture_feature_{feature}"] = finite(window.get(feature)) if window.get("valid") else None
+        face_result = (face_window_probability(in_window, face_model, face_meta)
+                       if measures["facial_detection_rate"] >= 0.8 and len(in_window) >= 20 else None)
         posture_result = None
         if bool(window.get("valid", False)):
             raw_posture = {
@@ -425,14 +467,14 @@ def predict_video(video: Path, participant: str, out_dir: Path,
             fused, source = facial_3class.copy(), "facial_only_posture_missing"
         else:
             rows.append({"window": index, "w_start": start, "w_end": end,
-                         "status": "no_modality_prediction"})
+                         "status": "no_modality_prediction", **measures})
             continue
 
         total = sum(fused.values())
         fused = {key: value / total for key, value in fused.items()}
         pred = max(LEVELS, key=fused.get)
         rows.append({
-            "window": index, "w_start": start, "w_end": end,
+            "window": index, "w_start": start, "w_end": end, **measures,
             "posture_valid": bool(window.get("valid", False)),
             "posture_low": posture_result["Low"] if posture_result else None,
             "posture_medium": posture_result["Neutral"] if posture_result else None,
@@ -450,16 +492,10 @@ def predict_video(video: Path, participant: str, out_dir: Path,
         })
 
     valid_rows = [row for row in rows if "fusion_low" in row]
-    if not valid_rows:
-        raise RuntimeError("No window had a usable facial or posture prediction.")
-    average = {key: float(np.mean([row[key] for row in valid_rows]))
-               for key in ("fusion_low", "fusion_medium", "fusion_high")}
-    chosen = max(average, key=average.get)
-    canonical_level = {"fusion_low": "Low", "fusion_medium": "Neutral",
-                       "fusion_high": "Confident"}[chosen]
-    # Untrained late decision fusion: average each available model stream, then
-    # combine facial/posture/audio scores using fixed, documented weights.
-    audio_summary = analyze_audio_track(video, rows, separate_audio)
+    # Audio extraction and coaching can succeed without a visual prediction.
+    audio_rows = [] if separate_audio is not None else rows
+    audio_summary = analyze_audio_track(video, audio_rows, separate_audio)
+    behavioral_metrics = summarize(rows, audio_rows)
     def average_stream_scores(rows, prefix):
         result = {}
         for level, suffix in (("Low", "low"), ("Neutral", "medium"), ("Confident", "high")):
@@ -477,29 +513,25 @@ def predict_video(video: Path, participant: str, out_dir: Path,
         available["posture"] = (0.375, posture_scores)
     if facial_scores["Low"] is not None:
         available["facial"] = (0.375, facial_scores)
-    if audio_levels:
+    if audio_levels and separate_audio is None:
         available["audio"] = (AUDIO_WEIGHT, audio_levels)
-    if not available:
-        raise RuntimeError("No usable predictions from facial, posture, or audio models.")
     weight_total = sum(item[0] for item in available.values())
-    modality_weights = {name: weight / weight_total for name, (weight, _) in available.items()}
-    final_scores = {level: sum(modality_weights[name] * scores[level]
+    modality_weights = {name: weight / weight_total for name, (weight, _) in available.items()} if weight_total else {}
+    final_scores = ({level: sum(modality_weights[name] * scores[level]
                                for name, (_, scores) in available.items())
-                    for level in ("Low", "Neutral", "Confident")}
+                     for level in LEVELS} if available else {})
     score_total = sum(final_scores.values())
     if score_total > 0:
         final_scores = {key: value / score_total for key, value in final_scores.items()}
-    chosen = max(final_scores, key=final_scores.get)
-    canonical_level = chosen
-    display_scores = {"Low": final_scores["Low"], "Medium": final_scores["Neutral"],
-                      "High": final_scores["Confident"]}
+    canonical_level = max(final_scores, key=final_scores.get) if final_scores else None
+    display_scores = {DISPLAY[key]: value for key, value in final_scores.items()}
     visual_names = [name for name in ("facial", "posture") if name in available]
     visual_weight_sum = sum(modality_weights[name] for name in visual_names)
     visual_scores = ({level: sum(modality_weights[name] * available[name][1][level]
                                  for name in visual_names) / visual_weight_sum
                       for level in ("Low", "Neutral", "Confident")}
                      if visual_names else {})
-    method = "Untrained weighted late decision fusion (facial 37.5%, posture 37.5%, audio 25%; available streams renormalized)"
+    method = "Experimental fixed-weight late fusion; only eligible aligned streams are included"
     score_type = "experimental weighted model score (not calibrated probability)"
     factor_groups = {
         "facial": ["Eye gaze direction and eye-contact proxy", "Head pitch, yaw and roll",
@@ -522,9 +554,12 @@ def predict_video(video: Path, participant: str, out_dir: Path,
         "fusion_status": "experimental",
         "fusion_validated": False,
         "participant": participant, "video": str(video),
-        "prediction": DISPLAY[canonical_level],
-        "final_level": DISPLAY[canonical_level],
-        "confidence_score": display_scores[{"Low": "Low", "Neutral": "Medium", "Confident": "High"}[chosen]],
+        "prediction": DISPLAY.get(canonical_level),
+        "final_level": DISPLAY.get(canonical_level),
+        "confidence_score": display_scores.get(DISPLAY.get(canonical_level)),
+        "behavioral_metrics": behavioral_metrics,
+        "audio_timeline": audio_rows if separate_audio is not None else [],
+        "audio_aligned": separate_audio is None,
         "score_type": score_type,
         "prediction_scores": display_scores,
         "visual_prediction_scores": {"Low": visual_scores.get("Low"), "Medium": visual_scores.get("Neutral"), "High": visual_scores.get("Confident")},
@@ -535,7 +570,7 @@ def predict_video(video: Path, participant: str, out_dir: Path,
         "feature_importance_scope": "Global model-level feature importance: tree impurity importance or absolute linear coefficients, normalized to sum to 1. These rankings describe model reliance, not causal or per-video effects.",
         "audio": audio_summary,
         "windows_total": len(windows), "windows_scored": len(valid_rows),
-        "facial_frames_detected": len(face_frames),
+        "facial_frames_detected": sum(finite(r.get("eye_contact_proxy")) is not None for r in face_frames),
         "facial_frames_sampled": face_sample_count,
         "fusion_method": method,
         "nominal_weights": {"facial": 0.375, "posture": 0.375, "audio": 0.25},
@@ -551,7 +586,7 @@ def predict_video(video: Path, participant: str, out_dir: Path,
         "window_output_csv": str(prefix.with_name(prefix.name + "_windows.csv")),
     }
     summary_path = prefix.with_name(prefix.name + "_prediction.json")
-    summary_path.write_text(json.dumps(result, indent=2), encoding="utf-8")
+    summary_path.write_text(json.dumps(result, indent=2, allow_nan=False), encoding="utf-8")
     print(json.dumps(result, indent=2))
     return result
 
