@@ -340,3 +340,13 @@ the real inference in the implementation workspace.** Synthetic tests verify
 manifest handling, scale aggregation, model output extraction, missing-data
 coverage, grouped uncertainty, WER, coaching scoring, and caching. The actual
 external validation remains to be run on your computer using your own data.
+
+## Protocol-specific paired evaluation (actual collection design)
+
+For the actual two-minute baseline/five-minute interview design with three 1–3 overall
+ratings, prefer the newer strict mode described in
+[PAIRED_PAKISTANI_PROTOCOL.md](PAIRED_PAKISTANI_PROTOCOL.md). The general commands
+above remain available for other study designs. The paired protocol adds exact
+pair and rating checks, duration auditing, consensus patterns/Fleiss kappa,
+and participant-level descriptive baseline/interview feature comparisons.
+It does not fit new confidence or coaching thresholds.

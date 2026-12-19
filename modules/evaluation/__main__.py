@@ -10,6 +10,7 @@ from collections import Counter
 from .manifest import read_manifest, read_annotations, digest
 from .inference import infer_record, preflight, settings, record_signature
 from .reporting import score_records, write_reports
+from .protocol import PROTOCOL, validate_pairs, protocol_audit, attach_protocol, write_protocol_reports
 
 def save_json(path,obj):
     path=Path(path);path.parent.mkdir(parents=True,exist_ok=True)
@@ -71,6 +72,8 @@ def load_cache(rows,output):
 def run_inference(rows,args):
     out=Path(args.output);meta_path=out/"run_metadata.json"
     cfg=settings(rows,args.allow_experimental_audio,args.mux_synchronized_pairs,args.sync_duration_tolerance)
+    if args.protocol==PROTOCOL:
+        cfg["protocol"]=PROTOCOL
     signature=hashlib.sha256(json.dumps(cfg,sort_keys=True).encode()).hexdigest()
     if meta_path.exists():
         old=json.loads(read_json(meta_path))
@@ -109,6 +112,9 @@ def parser():
     p.add_argument("--data-root",type=Path,help="Relative media paths use this directory, otherwise manifest's directory")
     p.add_argument("--output",type=Path,default=Path("evaluation_outputs/pakistani_test"))
     p.add_argument("--split",choices=("test","development"),default="test")
+    p.add_argument("--protocol",choices=("general",PROTOCOL),default="general",
+                   help="paired-interview: one unrated baseline plus one overall-rated interview with exactly three 1–3 raters per participant")
+    p.add_argument("--expected-participants",type=int,help="Require this many complete pairs in the selected split (e.g. 20)")
     p.add_argument("--training-participants",type=Path,help="Optional text file containing one anonymized training participant ID per line")
     p.add_argument("--confirm-independent-test",action="store_true",help="Attest that test speakers/recordings were never used to train, calibrate or tune the pipeline")
     p.add_argument("--rating-min",type=float,default=1.)
@@ -130,9 +136,18 @@ def main(argv=None):
     try:
         if not 0<=args.bootstrap<=10000: raise ValueError("--bootstrap must be between 0 and 10000")
         if not 0<=args.sync_duration_tolerance<=2:raise ValueError("Sync duration tolerance must be 0–2 seconds; verify timing manually")
+        if args.expected_participants is not None and (args.protocol!=PROTOCOL or args.expected_participants<1):
+            raise ValueError("--expected-participants requires paired-interview and a positive count")
+        if args.protocol==PROTOCOL:
+            if (args.rating_min,args.rating_max)!=(1.,3.) or args.unsure_value is not None or args.min_raters not in (2,3):
+                raise ValueError("Paired interview protocol requires complete 1–3 ratings from exactly three raters; no unsure values")
+            args.min_raters=3
         records=read_manifest(args.manifest,args.data_root,args.rating_min,args.rating_max,args.unsure_value,args.min_raters)
         annotations=read_annotations(args.coaching_annotations,records)
+        pairs=validate_pairs(records,split=args.split,expected_participants=args.expected_participants) if args.protocol==PROTOCOL else None
         rows,audit=inspect_dataset(records,args)
+        if pairs is not None:
+            audit["paired_protocol"]=protocol_audit(pairs)
         print(json.dumps(audit,indent=2))
         if args.command=="check":
             return 2 if audit["preflight"]["missing_required_files"] or audit["preflight"]["missing_python_modules"] else 0
@@ -145,13 +160,19 @@ def main(argv=None):
         else:
             meta=json.loads(read_json(out/"run_metadata.json"))
             if meta.get("split")!=args.split: raise ValueError("Cached split disagrees with requested split")
+            if meta.get("settings",{}).get("protocol","general")!=args.protocol:
+                raise ValueError("Cached protocol disagrees with requested protocol; use matching output or rerun inference")
             cache=load_cache(rows,out)
             if any(v.get("settings_sha256")!=meta.get("settings_sha256") for v in cache.values()):
                 raise ValueError("Inconsistent cached inference settings")
         report=score_records(rows,cache,annotations,rating_min=args.rating_min,rating_max=args.rating_max,same_raters=args.same_raters,
                              iterations=args.bootstrap,seed=args.seed,split=args.split,independent=args.confirm_independent_test)
         report["inference_settings"]=json.loads(read_json(out/"run_metadata.json"))["settings"]
+        if pairs is not None:
+            attach_protocol(report,pairs,cache,audit["paired_protocol"],iterations=args.bootstrap,seed=args.seed)
         write_reports(out,report,rows,cache,annotations)
+        if pairs is not None:
+            write_protocol_reports(out,report)
         print(f"Reports saved locally in {out}")
         return int(not any(cache.get(r.id,{}).get("status")=="ok" for r in rows if r.context!="baseline"))
     except (ValueError,OSError,KeyError,json.JSONDecodeError) as e:

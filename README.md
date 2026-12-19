@@ -426,3 +426,10 @@ runs saved inference, and reports class metrics, continuous audio rating
 error, word error rate, behavior-specific coaching agreement and missing
 prediction coverage. It does not retrain the models or alter the app, and
 stores private inputs/reports in ignored local folders.
+
+### Actual paired Pakistani student protocol
+
+Use [the paired protocol guide](docs/PAIRED_PAKISTANI_PROTOCOL.md) for the
+two-minute unrated baseline, five-minute interview, four fixed questions
+and three overall 1–3 human raters. The existing general evaluation mode is
+retained. Select strict mode using `--protocol paired-interview`.
