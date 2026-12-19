@@ -1,6 +1,7 @@
 import {useState,useEffect,useRef,useCallback} from 'react'
 import useInterviewerSpeech from './useInterviewerSpeech'
-import interviewerPortrait from './assets/interviewer.png'
+import { interviewerProfile } from './interviewerProfiles'
+import StudioIcon from './StudioIcon'
 
 const SUPPORTED='.mp4,.mov,.webm,.avi,.m4v,.wav,.mp3,.m4a,.aac,.flac,.ogg,.wma'
 const clock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')
@@ -8,7 +9,9 @@ const clock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')
 /** One interview room. Preview remains local; only an explicitly consented
  * answer clip is sent after recording ends, never the interviewer audio. */
 export default function InterviewCall({question,run,waiting,failed,onAnswer,onActive,onEnd,onRetry,voiceURI}){
-  const voice=useInterviewerSpeech()
+  const gender=run.interviewerGender==='male'?'male':'female'
+  const profile=interviewerProfile(gender)
+  const voice=useInterviewerSpeech(gender)
   const [source,setSource]=useState(run.answerMode),[device,setDevice]=useState('idle')
   const [capture,setCapture]=useState('idle'),[elapsed,setElapsed]=useState(0),[error,setError]=useState('')
   const [saved,setSaved]=useState(null)
@@ -103,19 +106,21 @@ export default function InterviewCall({question,run,waiting,failed,onAnswer,onAc
   const cancelRecording=()=>{discard.current=true;active.current=false;stopMonitor();if(recorder.current?.state==='recording')recorder.current.stop();setCapture('finishing')}
   const listening=capture==='recording', pending=waiting||capture==='finishing'
   const status=waiting?'Analyzing your answer…':listening?'Listening to your answer':voice.active?'Asking question…':device==='joining'?'Joining interview…':'Ready for your answer'
+  const phase=waiting||capture==='finishing'?'review':voice.active||device==='joining'?'question':'answer'
   return <section className="call-room">
-    <div className="call-room-head"><div><span className="call-indicator"/><b>ConfiCoach interview</b><span className="call-topic">{run.topic||'Guided practice'}</span></div><button className="secondary" onClick={onEnd}>End call</button></div>
-    <div className={`call-video ${voice.active?'speaking':''}`}>
-      <img src={interviewerPortrait} alt="Female virtual ConfiCoach interviewer"/>
-      <div className="call-name"><div className={`voice-wave ${voice.active?'active':''}`} aria-hidden="true"><i/><i/><i/><i/><i/></div><b>AI interviewer</b><span role="status">{status}</span></div>
-      <div className="call-self"><video ref={preview} autoPlay muted playsInline/><div className="call-self-label">{source==='live'&&device==='ready'?'You · '+(listening?'REC '+clock(elapsed):'Mic muted'):source==='upload'?'Recorded answer':'Your camera'}</div>{(source!=='live'||device!=='ready')&&<div className="call-self-empty">{source==='upload'?'Upload mode':'Camera off'}</div>}</div>
+    <div className="call-room-head"><div><span className="call-indicator"/><div className="call-room-title"><b>ConfiCoach interview</b><span className="call-topic">{run.topic||'Guided practice'}</span></div></div><button className="secondary danger end-call" onClick={onEnd}>End call</button></div>
+    <div className="call-phases" aria-label="Interview stage">{[['question','Question','review'],['answer','Your answer','general'],['review','Analysis','history']].map(([key,label,icon])=><span key={key} className={phase===key?'current-phase':''} aria-current={phase===key?'step':undefined}><StudioIcon name={icon} size={16}/>{label}</span>)}</div>
+    <div className={`call-video ${source==='live'?'live-layout':''} ${voice.active?'speaking':''}`}>
+      <div className="call-interviewer"><img src={profile.portrait} alt={profile.alt}/>{source==='live'&&<div className="call-interviewer-label">AI interviewer</div>}</div>
+      <div className="call-name"><div className={`voice-wave ${voice.active?'active':''}`} aria-hidden="true"><i/><i/><i/><i/><i/></div>{source!=='live'&&<b>AI interviewer</b>}<span role="status">{status}</span></div>
+      <div className="call-self"><video ref={preview} autoPlay muted playsInline aria-label="Your live camera preview"/><div className="call-self-label">{source==='live'&&device==='ready'?'You · '+(listening?'REC '+clock(elapsed):'Mic muted'):source==='upload'?'Recorded answer':'Your camera'}</div>{(source!=='live'||device!=='ready')&&<div className="call-self-empty">{source==='upload'?'Upload mode':'Camera off'}</div>}</div>
       {waiting&&<div className="call-processing"><i/>Processing your answer</div>}
       <div className="call-caption"><small>{run.followUp?'Follow-up question':'Current question'}</small><h2>{question.text}</h2></div>
     </div>
     <div className="call-controls">
-      {listening?<><button className="primary" onClick={()=>finish()}>Finish answer</button><button className="secondary" onClick={cancelRecording}>Discard answer</button><span className="call-time">{clock(elapsed)} / 3:00</span></>:<><button className="secondary" disabled={pending||voice.active} onClick={replay}>Replay question</button>
+      {listening?<><button className="primary" onClick={()=>finish()}><StudioIcon name="check" size={17}/> Finish answer</button><button className="secondary" onClick={cancelRecording}>Discard answer</button><span className="call-time">{clock(elapsed)} / 3:00</span></>:<><button className="secondary" disabled={pending||voice.active} onClick={replay}>Replay question</button>
         {voice.active&&<button className="secondary" onClick={()=>voice.stop()}>Skip voice</button>}
-        {source==='live'&&<button className="primary" disabled={pending||voice.active||device!=='ready'} onClick={start}>Start answer</button>}
+        {source==='live'&&<button className="primary" disabled={pending||voice.active||device!=='ready'} onClick={start}><StudioIcon name="general" size={17}/> Start answer</button>}
         <button className="secondary" disabled={pending} onClick={()=>chooseSource(source==='live'?'upload':'live')}>{source==='live'?'Use recorded answer':'Use live camera'}</button>
         {source==='upload'&&<label className={`call-upload ${pending?'disabled':''}`}>Choose video or audio<input aria-label="Choose video or audio" type="file" accept={SUPPORTED} disabled={pending} onChange={selectFile}/></label>}
       </>}

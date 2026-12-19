@@ -1,4 +1,5 @@
 import {useEffect,useState} from 'react'
+import StudioIcon from './StudioIcon'
 
 const MODALITIES={audio:'Speech & voice',facial:'Gaze & head movement',posture:'Body posture'}
 const number=v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))?Number(v):null
@@ -21,7 +22,7 @@ function Exercise({tip}){
   },[running])
   const reset=()=>{setRunning(false);setLeft(duration)}
   return <div className="exercise-box">
-    <div className="exercise-head"><div><small>Try this exercise</small><h4>{tip.exercise_steps?.length?(tip.exercise||'Practice one improvement'):'Practice one improvement'}</h4></div>{tip.exercise_steps?.length>0&&<span className="exercise-duration">{duration} sec</span>}</div>
+    <div className="exercise-head"><div><small className="exercise-kicker"><StudioIcon name="clock" size={16}/>Try this exercise</small><h4>{tip.exercise_steps?.length?(tip.exercise||'Practice one improvement'):'Practice one improvement'}</h4></div>{tip.exercise_steps?.length>0&&<span className="exercise-duration">{duration} sec</span>}</div>
     {tip.exercise_steps?.length>0?<ol>{tip.exercise_steps.map((step,i)=><li key={i}>{step}</li>)}</ol>:tip.exercise&&<p>{tip.exercise}</p>}
     {tip.target&&<div className="exercise-target"><b>Your next target</b><p>{tip.target}</p></div>}
     {tip.exercise_steps?.length>0&&<div className="exercise-timer"><div className="timer-track"><i style={{width:`${(duration-left)/duration*100}%`}}/></div><b aria-label="Exercise time remaining">{seconds(left)}</b><button className="secondary" onClick={()=>{if(left===0){setLeft(duration);setRunning(true)}else setRunning(!running)}}>{running?'Pause exercise':left===0?'Repeat exercise':left===duration?'Start exercise':'Resume exercise'}</button>{(left!==duration||running)&&<button className="text-action" onClick={reset}>Reset</button>}</div>}
@@ -31,7 +32,7 @@ function Exercise({tip}){
 
 function TipCard({tip,first,onReview}){
   return <article className="coaching-tip">
-    <div className="coaching-tip-top"><span className="coaching-mode">{MODALITIES[tip.mode]||'Communication'}</span>{first&&<span className="focus-tag">First focus</span>}</div>
+    <div className="coaching-tip-top"><span className="coaching-mode">{MODALITIES[tip.mode]||'Communication'}</span>{first&&<span className="focus-tag"><StudioIcon name="baseline" size={15}/> Priority goal</span>}</div>
     <h3>{tip.title||tip.label||'Review this behavior'}</h3>
     <p className="plain-finding">{tip.simple_observation||tip.observation}</p>
     <p className="plain-action"><b>What to do:</b> {tip.recommendation}</p>
@@ -40,7 +41,8 @@ function TipCard({tip,first,onReview}){
     {first?<Exercise tip={tip}/>:<details className="exercise-collapsible"><summary>Try the exercise{tip.duration_s?` · ${tip.duration_s} sec`:''}</summary><Exercise tip={tip}/></details>}
     <details className="evidence-details"><summary>Why this was suggested</summary>
       <p>{tip.observation||'This is a suggestion based on the saved report.'}</p>
-      {tip.basis&&<p className="fine">{tip.basis==='personal_baseline'?'Compared with your saved practice baseline.':'Based on an illustrative review trigger, not a validated population standard.'}{tip.valid_windows!=null?` Based on ${tip.valid_windows} of ${tip.total_windows} valid windows.`:''} This is not a confidence score.</p>}
+      {tip.basis&&<p className="fine">{tip.basis==='reviewed_threshold'?'Based on a manually approved session-level cutoff evaluated against independent behavioral annotations.':tip.basis==='personal_baseline'?'Compared with your saved practice baseline; this is not a validated improvement threshold.':'Based on an illustrative review trigger, not a validated population standard.'}{tip.valid_windows!=null?` Based on ${tip.valid_windows} of ${tip.total_windows} valid windows.`:''} This is not a confidence score.</p>}
+      {tip.validation&&<p className="fine">Evaluated on {tip.validation.test_groups} held-out participants. Precision {Math.round(tip.validation.precision*100)}%; balanced accuracy {Math.round(tip.validation.balanced_accuracy*100)}%. Limited to a comparable practice context.</p>}
     </details>
   </article>
 }
@@ -53,11 +55,12 @@ export function CoachingOverview({coaching,metrics,onReview,onPractice}){
   const available=Object.values(quality).some(q=>q.available)
   return <section className="panel coaching-overview">
     <div className="section-heading"><h2>Next practice goal</h2><span className="tag">{coaching.baseline_available?'Personalized review':'Practice review'}</span></div>
+    {coaching.threshold_mode==='reviewed'&&coaching.reviewed_rule_count===0?<p className="coaching-quality">No approved behavior-specific thresholds are available for this context. Measurements remain available below.</p>:coaching.threshold_mode!=='reviewed'&&<p className="coaching-evidence-note"><StudioIcon name="review" size={16}/> Coaching suggestions use measured behavior and illustrative review rules; they are not scientifically validated confidence cutoffs.</p>}
     <p className="coaching-intro">{tips.length?'Start with one improvement at a time. Review a moment, try the exercise, then record another answer.':available?'No clear coaching trigger was found in the usable measurements. Keep practicing naturally and review your recording.':'There is not enough reliable recording data to suggest a specific behavior change.'}</p>
     {tips.length>0&&<div className="coaching-tip-list">{tips.slice(0,showAll?tips.length:3).map((t,i)=><TipCard key={`${t.mode}.${t.key}.${t.direction||''}`} tip={t} first={i===0} onReview={onReview}/>)}</div>}
     {tips.length>3&&<button className="secondary coaching-more" onClick={()=>setShowAll(!showAll)}>{showAll?'Show first 3 goals':`Show ${tips.length-3} more practice goals`}</button>}
     {unavailable.length>0&&<p className="coaching-quality">Not enough usable information for: {unavailable.join(', ')}. No improvement claims are made for those measurements.</p>}
-    {!coaching.baseline_available&&<p className="fine">A personal baseline makes comparisons more meaningful. Starter suggestions are illustrative review prompts, not fixed rules for everyone.</p>}
+    {!coaching.baseline_available&&coaching.threshold_mode!=='reviewed'&&<p className="fine">A personal baseline makes comparisons more meaningful. Starter suggestions are illustrative review prompts, not fixed rules for everyone.</p>}
     {coaching.context_tip&&<div className="answer-tip"><b>Answer structure</b><p>{coaching.context_tip}</p></div>}
     <button className="primary coaching-practice" onClick={onPractice}>Practice another answer →</button>
   </section>

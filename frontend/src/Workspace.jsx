@@ -1,11 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, upload } from './api'
 import Brand from './Brand.jsx'
+import Dashboard, { MeasurementStrip } from './Dashboard.jsx'
+import ConfidenceOutlook from './ConfidenceOutlook.jsx'
+import StudioIcon from './StudioIcon.jsx'
 import { ThemeToggle } from './Theme.jsx'
 import InterviewCall from './InterviewCall.jsx'
 import { CoachingOverview, TechnicalContributions } from './CoachingFeedback.jsx'
 import useInterviewerSpeech from './useInterviewerSpeech'
+import { INTERVIEWERS, interviewerProfile } from './interviewerProfiles'
 import './workspace.css'
+import './polish.css'
 
 const MODES = {
   interview: { name: 'Mock interview', detail: 'Practice common or data science interview questions.' },
@@ -102,7 +107,7 @@ function Recorder({ onReady, minSeconds=10, onActive, blocked=false, autoStartTo
 function SessionList({items,open}){
   if(!items.length)return <div className="empty">No recordings here yet.</div>
   return <div className="session-list">{items.map(s=><button className="session-item" key={s.id} onClick={()=>open(s.id)}>
-    <span className="session-icon">{s.session_type==='baseline'?'B':'▶'}</span>
+    <span className="session-icon"><StudioIcon name={s.session_type==='baseline'?'baseline':s.session_type==='general'?'general':s.session_type} size={19}/></span>
     <span className="session-meta"><b>{s.question_text || modeName(s.session_type)}</b><small>{new Date(s.created_at).toLocaleString()}{s.practice_run_id?' · Guided answer':''}</small></span>
     <span className={`status ${s.status}`}>{s.status==='completed'?'Reviewed':s.status}</span><span>›</span>
   </button>)}</div>
@@ -121,7 +126,7 @@ function BaselineComparison({coaching}){
 }
 
 function Report({item,go,next,run,onFollowUp}){
-  const media=useRef(null), audioMedia=useRef(null)
+  const media=useRef(null), audioMedia=useRef(null), coachingRef=useRef(null), reviewRef=useRef(null), technicalRef=useRef(null)
   const [event,setEvent]=useState(null)
   if(!item) return <section className="panel"><h2>Loading report…</h2></section>
   if(item.status!=='completed')return <section className="panel processing">
@@ -133,15 +138,24 @@ function Report({item,go,next,run,onFollowUp}){
   const r=item.result||{}, c=r.coaching||{}, events=c.events||[], scores=r.prediction_scores||{}, audio=r.audio||{}
   const content=r.content_feedback, transcript=r.transcript, followUp=content?.follow_up_question
   function seek(e){setEvent(e);const el=e.timeline==='separate_audio'||item.media_kind==='audio'||r.media_kind==='audio'?audioMedia.current:media.current;if(el){el.scrollIntoView({behavior:'smooth',block:'center'});try{el.currentTime=e.start_s;el.play().catch(()=>{})}catch{/* Recording may still be loading. */}}}
-  return <>
-    <div className="report-top"><div><h2>{item.question_text||modeName(item.session_type)}</h2><p className="muted">Review observed communication behavior and select a goal for your next answer.</p></div>
+  const scrollTo=(ref,expand=false)=>{const el=ref.current;if(el){if(expand)el.open=true;el.scrollIntoView({behavior:'smooth',block:'start'})}}
+  return <div className="session-report">
+    <div className="report-top report-heading"><div><span className="report-kind">{modeName(item.session_type)} · {item.media_kind==='audio'||r.media_kind==='audio'?'Audio answer':'Video answer'}</span><h2>{item.question_text||modeName(item.session_type)}</h2><p className="muted">Review observed communication behavior and select a goal for your next answer.</p></div>
       {next&&<div className="actions">
         {followUp&&onFollowUp&&!run.followUp&&<button className="primary" onClick={()=>onFollowUp(followUp)}>Ask follow-up →</button>}
         <button className={followUp&&onFollowUp&&!run.followUp?'secondary':'primary'} onClick={next}>{run.index+1<run.questions.length?(run.adaptive?'Next planned question →':'Next question →'):'Finish practice →'}</button>
       </div>}
+      {!next&&<button className="secondary" onClick={()=>go('history')}>Back to history</button>}
     </div>
+    {item.session_type!=='baseline'&&<ConfidenceOutlook result={r}/>}
+    <MeasurementStrip result={r}/>
+    <nav className="report-jumps" aria-label="Review sections">
+      <button className="text-action" onClick={()=>scrollTo(coachingRef)}><StudioIcon name="baseline" size={17}/> Coaching goals</button>
+      <button className="text-action" onClick={()=>scrollTo(reviewRef)}><StudioIcon name="session" size={17}/> Recording & timeline</button>
+      <button className="text-action" onClick={()=>scrollTo(technicalRef,true)}><StudioIcon name="review" size={17}/> Model details</button>
+    </nav>
     {r.analysis_warning&&<div className="status-note" role="status">{r.analysis_warning}</div>}
-    <CoachingOverview coaching={c} metrics={r.behavioral_metrics} onReview={seek} onPractice={()=>go('session')}/>
+    <div className="report-coaching" ref={coachingRef}><CoachingOverview coaching={c} metrics={r.behavioral_metrics} onReview={seek} onPractice={()=>go('session')}/></div>
     {r.interview&&<section className="panel answer-coaching">
       <div className="section-heading"><h2>Answer content & follow-up</h2><span className="tag">{r.interview.model}</span></div>
       <p className="muted">{r.interview.topic} · {r.interview.difficulty} · Local LLM suggestions, separate from behavioral measurements.</p>
@@ -155,16 +169,16 @@ function Report({item,go,next,run,onFollowUp}){
         <p className="transcript-copy">{transcript?.text||transcript?.reason||'Transcript unavailable.'}</p>
       </details>
     </section>}
-    <div className="coaching-review">
+    <div className="coaching-review review-evidence-grid" ref={reviewRef}>
       <section className="panel media-panel"><h2>Review your recording</h2>{item.media_kind==='audio'||r.media_kind==='audio'?<audio ref={audioMedia} controls preload="metadata" src={`/api/sessions/${item.id}/media`}/>:<video ref={media} controls preload="metadata" src={`/api/sessions/${item.id}/media`}/>}
         {r.audio_aligned===false&&<div><p className="muted">Separate audio uses its own timeline.</p><audio ref={audioMedia} controls preload="metadata" src={`/api/sessions/${item.id}/media?kind=audio`}/></div>}
         {event&&<div className="event-detail"><b>{clock(event.start_s)}–{clock(event.end_s)} · {event.title||event.label}</b><p>{event.simple_observation||event.observation}</p><p>{event.recommendation}</p></div>}
       </section>
-    </div>
-    <section className="panel"><div className="section-heading"><h2>Feedback timeline</h2><span className="tag">{events.length} review moments</span></div>
-      {events.length?<div className="event-list">{events.map((e,i)=><button key={i} className="event" onClick={()=>seek(e)}><span className="event-time">{clock(e.start_s)}–{clock(e.end_s)}</span><span><b>{e.title||e.label}</b><small>{e.simple_observation||e.observation}</small></span><span className="tag">{e.timeline==='separate_audio'?'Audio only':e.mode}</span></button>)}</div>:<p className="muted">There are no qualifying review moments in the usable measurements.</p>}
+    <section className="panel timeline-panel"><div className="section-heading"><h2>Feedback timeline</h2><span className="tag">{events.length} review moments</span></div>
+      {events.length?<div className="event-list">{events.map((e,i)=><button key={i} className={"event"+(event?.start_s===e.start_s&&event?.key===e.key?" active-event":"")} aria-pressed={event?.start_s===e.start_s&&event?.key===e.key} onClick={()=>seek(e)}><span className="event-time">{clock(e.start_s)}–{clock(e.end_s)}</span><span><b>{e.title||e.label}</b><small>{e.simple_observation||e.observation}</small></span><span className="tag">{e.timeline==='separate_audio'?'Audio only':e.mode}</span></button>)}</div>:<p className="muted">There are no qualifying review moments in the usable measurements.</p>}
     </section>
-    <details className="panel technical-report"><summary><b>Technical measurements & feature contributions</b><span className="fine">Expand for model and measurement data</span></summary>
+    </div>
+    <details className="panel technical-report" ref={technicalRef}><summary><b>Technical measurements & feature contributions</b><span className="fine">Expand for model and measurement data</span></summary>
     <Metrics metrics={r.behavioral_metrics}/>
     <BaselineComparison coaching={c}/>
     <TechnicalContributions result={r}/>
@@ -175,7 +189,7 @@ function Report({item,go,next,run,onFollowUp}){
       {audio.warnings?.length>0&&<details><summary>Extraction notes</summary><ul>{audio.warnings.slice(0,7).map((w,i)=><li key={i}>{w}</li>)}</ul></details>}
     </section></details>
     <p className="fine">{c.method} {c.limitations} Session summaries are medians of valid overlapping windows, not total word or filler counts.</p>
-  </>
+  </div>
 }
 
 function Progress({sessions,open}){
@@ -202,7 +216,10 @@ export default function Workspace({user,onOut}){
   const [mode,setMode]=useState(MODES[user.practice_goal]?user.practice_goal:user.practice_goal==='public'?'general':'interview'),[track,setTrack]=useState('general'),[count,setCount]=useState(3)
   const [adaptive,setAdaptive]=useState(false),[topic,setTopic]=useState(''),[difficulty,setDifficulty]=useState('intermediate'),[adaptiveConsent,setAdaptiveConsent]=useState(false),[llm,setLlm]=useState(null)
   const [autoSpeak,setAutoSpeak]=useState(true),[answerMode,setAnswerMode]=useState('live'),[autoSilence,setAutoSilence]=useState(false),[callConsent,setCallConsent]=useState(false)
-  const voice=useInterviewerSpeech()
+  const [interviewerGender,setInterviewerGender]=useState('female')
+  const profile=interviewerProfile(interviewerGender)
+  const voice=useInterviewerSpeech(interviewerGender)
+  const chooseInterviewer=gender=>{if(gender===interviewerGender)return;voice.stop();voice.setSelected('');setInterviewerGender(gender)}
   const [callPending,setCallPending]=useState(null),[callError,setCallError]=useState('')
   const callGeneration=useRef(0),callSubmitting=useRef(false)
   const [run,setRun]=useState(null),[consent,setConsent]=useState(false),[recording,setRecording]=useState(false),[busy,setBusy]=useState(false),[msg,setMsg]=useState('')
@@ -231,12 +248,12 @@ export default function Workspace({user,onOut}){
         const plan=await api('practice/runs',{mode,topic:topic.trim(),difficulty,count,consent:adaptiveConsent})
         if(generation!==callGeneration.current)return
         if(!plan.items?.length)throw Error('No topic questions were generated.')
-        setRun({id:plan.id,questions:plan.items,index:0,answers:[],adaptive:true,topic:plan.topic,model:plan.model,followUp:null,autoSpeak,answerMode,autoSilence,voiceURI:voice.selected})
+        setRun({id:plan.id,questions:plan.items,index:0,answers:[],adaptive:true,topic:plan.topic,model:plan.model,followUp:null,autoSpeak,answerMode,autoSilence,interviewerGender,voiceURI:voice.selected})
       }else{
         const bank=(await api(`practice/questions?mode=${encodeURIComponent(mode)}&track=${encodeURIComponent(track)}`)).items
         if(generation!==callGeneration.current)return
         const qs=bank.slice(0,count);if(!qs.length)throw Error('No questions available.')
-        setRun({id:crypto.randomUUID(),questions:qs,index:0,answers:[],adaptive:false,followUp:null,autoSpeak,answerMode,autoSilence,voiceURI:voice.selected})
+        setRun({id:crypto.randomUUID(),questions:qs,index:0,answers:[],adaptive:false,followUp:null,autoSpeak,answerMode,autoSilence,interviewerGender,voiceURI:voice.selected})
       }
       setBusy(false);callGeneration.current++;setCallPending(null);setCallError('');setReport(null);resetMedia();setPage('guided')
     }catch(e){if(generation===callGeneration.current)setMsg(e.message)}finally{if(generation===callGeneration.current)setBusy(false)}
@@ -298,16 +315,13 @@ export default function Workspace({user,onOut}){
       <button className="primary" disabled={busy||recording||!file||!consent} onClick={()=>submit(kind)}>{busy?'Uploading…':kind==='baseline'?'Save and analyze baseline':'Analyze answer →'}</button></>}
     </section>
   return <div className="app-shell">
-    <aside className="sidebar"><div className="side-brand"><Brand/></div><nav aria-label="Workspace navigation">{NAV.map(([k,v])=><button key={k} className={`side-link ${page===k||(k==='session'&&['guided','report','done'].includes(page))?'active':''}`} onClick={()=>go(k)}>{v}</button>)}</nav><div className="side-bottom"><div className="user-mini"><span className="av">{user.full_name?.[0]?.toUpperCase()}</span><div><b>{user.full_name}</b><small>{user.email}</small></div></div><button className="side-link" onClick={onOut}>Log out</button></div></aside>
+    <aside className="sidebar"><div className="side-brand"><Brand/></div><nav aria-label="Workspace navigation">{NAV.map(([k,v])=><button key={k} className={`side-link ${page===k||(k==='session'&&['guided','report','done'].includes(page))?'active':''}`} aria-current={page===k||(k==='session'&&['guided','report','done'].includes(page))?'page':undefined} onClick={()=>go(k)}><StudioIcon name={k} size={18}/><span>{v}</span></button>)}</nav><div className="side-bottom"><div className="user-mini"><span className="av">{user.full_name?.[0]?.toUpperCase()}</span><div><b>{user.full_name}</b><small>{user.email}</small></div></div><button className="side-link" onClick={onOut}><StudioIcon name="logout" size={18}/>Log out</button></div></aside>
     <main className="app-main"><header className="app-header"><div><h1>{({dashboard:'Overview',session:'Practice studio',guided:modeName(mode),report:'Session review',baseline:'Personal baseline',history:'History & progress',settings:'Settings',done:'Practice complete'})[page]}</h1></div><ThemeToggle/></header>
       {msg&&<div className="status-note" role="status">{msg}<button className="text-action" onClick={()=>setMsg('')}>Dismiss</button></div>}
-      {page==='dashboard'&&<><section className="welcome-card"><div><h2>Practice with purpose.</h2><p>Answer real practice questions, review your recorded delivery and set one goal at a time.</p><button className="primary" onClick={()=>go('session')}>Start practice →</button></div></section>
-        <div className="grid3"><div className="metric"><span>Completed answers</span><b>{sessions.filter(x=>x.status==='completed'&&x.session_type!=='baseline').length}</b></div><div className="metric"><span>Saved baseline</span><b>{baseline?'Ready':'Not set'}</b><button className="text-action" onClick={()=>go('baseline')}>{baseline?'Review baseline':'Set up baseline'}</button></div><div className="metric"><span>Practice focus</span><b>{modeName(goal)==='public'?'Public speaking':modeName(goal)}</b></div></div>
-        <h2 className="history-title">Choose a practice mode</h2><div className="mode-grid">{Object.entries(MODES).map(([k,v])=><button className="mode-card" key={k} onClick={()=>selectMode(k)}><b>{v.name}</b><p>{v.detail}</p><span>Start →</span></button>)}</div>
-        <h2 className="history-title">Recent sessions</h2><SessionList items={sessions.slice(0,5)} open={openReport}/></>}
+      {page==='dashboard'&&<Dashboard user={user} interviewerGender={interviewerGender} goal={goal} baseline={baseline} sessions={sessions} go={go} open={openReport} selectMode={selectMode} modes={MODES} modeName={modeName} sessionList={items=><SessionList items={items} open={openReport}/>}/>}
       {page==='session'&&<><div className="mode-tabs">{Object.entries(MODES).map(([k,v])=><button className={mode===k?'selected':''} key={k} onClick={()=>{if(!recording)selectMode(k)}}>{v.name}</button>)}</div>
-        {mode==='general'?mediaForm('general'):<section className="panel setup"><h2>Set up your {mode==='interview'?'interview':mode==='viva'?'viva':'presentation'} session</h2><p className="muted">Choose curated questions or an adaptive interviewer that generates a topic plan and transcript-based follow-ups.</p>
-          <label className="field-label">Interviewer type<select value={adaptive?'adaptive':'curated'} onChange={e=>{setAdaptive(e.target.value==='adaptive');setAdaptiveConsent(false)}}><option value="curated">Curated practice questions</option><option value="adaptive">Adaptive AI interviewer · custom topic</option></select></label>
+        {mode==='general'?mediaForm('general'):<section className="panel setup"><h2>Set up your {mode==='interview'?'interview':mode==='viva'?'viva':'presentation'} session</h2><p className="muted">Choose your questions and how you want to answer. The interviewer will guide you through the session automatically.</p>
+          <div className="setup-columns"><div className="setup-question-fields"><h3>Questions & topic</h3><label className="field-label">Interviewer type<select value={adaptive?'adaptive':'curated'} onChange={e=>{setAdaptive(e.target.value==='adaptive');setAdaptiveConsent(false)}}><option value="curated">Curated practice questions</option><option value="adaptive">Adaptive AI interviewer · custom topic</option></select></label>
           {adaptive?<div className="adaptive-setup">
             <label className="field-label">Topic to prepare<input value={topic} onChange={e=>setTopic(e.target.value)} maxLength={180} placeholder="e.g. Machine learning, SQL joins, FYP defense"/></label>
             <label className="field-label">Difficulty<select value={difficulty} onChange={e=>setDifficulty(e.target.value)}><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label>
@@ -315,15 +329,16 @@ export default function Workspace({user,onOut}){
             {!llm?.enabled&&<p role="status" className="status-note">Local interviewer is disabled. Enable INTERVIEW_LLM_ENABLED in the backend .env after installing Ollama.</p>}
             <label className="consent"><input type="checkbox" checked={adaptiveConsent} onChange={e=>setAdaptiveConsent(e.target.checked)}/>I consent to local speech transcription and storage of my transcript and AI content feedback.</label>
           </div>:mode==='interview'&&<label className="field-label">Question set<select value={track} onChange={e=>setTrack(e.target.value)}><option value="general">General & behavioral</option><option value="data-science">Data science & technical</option></select></label>}
-          <label className="field-label">Number of questions<select value={count} onChange={e=>setCount(Number(e.target.value))}><option value={3}>3 questions</option><option value={5}>Up to 5 questions</option></select></label>
+          <label className="field-label">Number of questions<select value={count} onChange={e=>setCount(Number(e.target.value))}><option value={3}>3 questions</option><option value={5}>Up to 5 questions</option></select></label></div>
           <div className="voice-options">
-            <h3>How will you answer?</h3>
+            <h3>Interviewer & answer mode</h3>
+            <fieldset className="interviewer-choice"><legend>Choose your interviewer</legend><div className="interviewer-options">{Object.entries(INTERVIEWERS).map(([gender,person])=><label className={'interviewer-option '+(interviewerGender===gender?'chosen':'')} key={gender}><img src={person.portrait} alt="" /><span><input type="radio" name="interviewer-gender" value={gender} checked={interviewerGender===gender} onChange={()=>chooseInterviewer(gender)}/>{person.label} interviewer</span></label>)}</div></fieldset>
             <label className="field-label">Answer mode<select value={answerMode} onChange={e=>{setAnswerMode(e.target.value);setCallConsent(false)}}><option value="live">Live camera and microphone</option><option value="upload">Upload an audio or video answer</option></select></label>
-            <label className="consent"><input type="checkbox" checked={autoSpeak} onChange={e=>setAutoSpeak(e.target.checked)}/>Female interviewer speaks each question automatically</label>
-            {autoSpeak&&<><label className="field-label">Female interviewer voice<select value={voice.selected} onChange={e=>voice.setSelected(e.target.value)}><option value="">Auto-select recognized English female voice</option>{voice.voices.map(v=><option key={v.voiceURI} value={v.voiceURI}>{v.name}{v.localService?' (local)':''}</option>)}</select></label><button type="button" className="secondary" disabled={voice.active} onClick={()=>voice.speak('Hello, welcome to your ConfiCoach interview.')}>Preview female voice</button>{voice.message&&<p className="fine" role="status">{voice.message}</p>}{!voice.voices.length&&<p className="fine">No recognized English female voice detected. Install an English female voice such as Microsoft Zira, or use on-screen questions.</p>}</>}
+            <label className="consent"><input type="checkbox" checked={autoSpeak} onChange={e=>setAutoSpeak(e.target.checked)}/>{profile.label} interviewer speaks each question automatically</label>
+            {autoSpeak&&<><label className="field-label">{profile.label} interviewer voice<select value={voice.selected} onChange={e=>voice.setSelected(e.target.value)}><option value="">Auto-select recognized English {interviewerGender} voice</option>{voice.voices.map(v=><option key={v.voiceURI} value={v.voiceURI}>{v.name}{v.localService?' (local)':''}</option>)}</select></label><button type="button" className="secondary" disabled={voice.active} onClick={()=>voice.speak('Hello, welcome to your ConfiCoach interview.')}>Preview {interviewerGender} voice</button>{voice.message&&<p className="fine" role="status">{voice.message}</p>}{!voice.voices.length&&<p className="fine">No recognized English {interviewerGender} voice detected. Install an English {interviewerGender} voice such as {profile.exampleVoice}, or use on-screen questions.</p>}</>}
             {answerMode==='live'&&<label className="consent"><input type="checkbox" checked={autoSilence} onChange={e=>setAutoSilence(e.target.checked)}/>Automatically finish after a long silence (optional). I can always finish manually.</label>}
             <label className="consent"><input type="checkbox" checked={callConsent} onChange={e=>setCallConsent(e.target.checked)}/>I consent to automatically upload, store and analyze each answer when I finish recording or select a file. In live mode, camera and microphone access is required. The next question will follow automatically.</label>
-          </div>
+          </div></div>
           <div className="setup-info"><b>{baseline?'Personal baseline ready':'Baseline optional'}</b><p>{baseline?'Your answers will be compared with your latest usable saved baseline.':'You can practice now, or record a baseline first for personalized comparisons.'}</p>{!baseline&&<button className="text-action" onClick={()=>go('baseline')}>Set up baseline</button>}</div>
           <button className="primary" disabled={busy||!callConsent||(adaptive&&(!llm?.enabled||topic.trim().length<3||!adaptiveConsent))} onClick={beginRun}>{busy?'Preparing questions…':adaptive?'Generate topic questions →':'Begin guided practice →'}</button></section>}</>}
       {page==='guided'&&question&&run&&!run.finished&&<><div className="run-progress"><span>Question {run.index+1} of {run.questions.length}{run.followUp?' · Follow-up':''}</span><div>{run.questions.map((q,i)=><i className={i<=run.index?'filled':''} key={q.id}/>)}</div></div>

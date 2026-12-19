@@ -370,3 +370,48 @@ your choice in this browser (when local storage is available). Both themes
 retain the ConfiCoach logo, sky-blue actions, recording/upload flow, adaptive
 interviewer and coaching/technical reports. This setting does not modify model
 outputs, account data, or the database and requires no additional dependency.
+
+## Frontend polish
+
+The Overview now places the latest completed-answer goal, actual saved
+session trends, personal baseline status and practice entry points together.
+Trend bars compare recent answers from the same practice mode and show measured
+values rather than synthetic confidence scores. Opening a bar shows its report.
+The session review starts with usable behavioral measurements and changes from
+the personal baseline (where available), followed by the prioritized coaching
+goal, exercise, recording/timeline and expandable technical contributions.
+Unavailable measurements are not displayed as zero. The interview remains one
+room with question, answer and analysis status. Browser voice availability,
+question generation, recording and analysis behave as in the previous upgrade.
+
+The original logo, branding, light/dark settings and model pipeline are
+unchanged by this frontend-only polish. No extra dependencies or schema changes
+are required over the previous light/dark build. To rebuild, run
+`npm install` and `npm run dev` in `frontend` (with your existing backend
+running). The production bundle is built with `npm run build`.
+
+## Choose an interviewer
+
+In Practice studio, select the female or male interviewer before starting a
+guided session. The matching original portrait and browser speech voice are
+used for every planned and follow-up question. The available English voices
+depend on the operating system/browser (for example Microsoft Zira or David
+on Windows). Recognized names are filtered by the selected profile because
+the Web Speech API does not expose voice gender metadata. If no recognized
+matching voice is available, questions remain readable and recording/upload
+continues; the app never silently chooses the opposite voice. Preview a voice
+or install a compatible voice before starting. No new backend dependency or
+model is required.
+
+## Supportive confidence outlook
+
+The ordinary session review translates the existing experimental model class
+into a non-judgmental practice label: Low = Building confidence,
+Medium = Developing confidence, High = Steady delivery. Every label is shown
+with the same neutral blue style and supportive next-step wording. The
+original class and numerical scores remain unchanged and available under
+expandable Model details. A missing/unsupported result is reported as
+unavailable, never as Low. The summary clearly identifies the result as an
+experimental estimate of observed delivery rather than a validated assessment
+of internal confidence. No new thresholds, model training, or score changes
+are introduced by this UI translation.
