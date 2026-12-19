@@ -1,0 +1,4 @@
+recording_id,participant_id,media_path,audio_path,sync_confirmed,context,split,baseline_id,confidence_label,confidence_rating,rater_1,rater_2,rater_3,reference_transcript_path,facial_label,posture_label,audio_label
+R001,P001,recordings/P001/answer1.mp4,recordings/P001/answer1.wav,no,interview,test,,,,"Low","Medium","Low",,,,
+R002,P002,recordings/P002/answer1.mp4,recordings/P002/answer1.wav,no,interview,test,,,,"Medium","Medium","High",,,,
+R003,P003,recordings/P003/answer1.mp4,recordings/P003/answer1.wav,no,interview,test,,,,"High","High","Medium",,,,
