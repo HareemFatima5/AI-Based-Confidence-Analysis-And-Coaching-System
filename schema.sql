@@ -45,3 +45,23 @@ CREATE TABLE IF NOT EXISTS analysis_sessions (
  completed_at TIMESTAMPTZ
 );
 CREATE INDEX IF NOT EXISTS analysis_sessions_user_idx ON analysis_sessions(user_id,created_at DESC);
+
+-- Idempotent guided-practice and baseline linkage migration.
+ALTER TABLE analysis_sessions ADD COLUMN IF NOT EXISTS baseline_session_id UUID REFERENCES analysis_sessions(id) ON DELETE SET NULL;
+ALTER TABLE analysis_sessions ADD COLUMN IF NOT EXISTS practice_run_id UUID;
+ALTER TABLE analysis_sessions ADD COLUMN IF NOT EXISTS question_id TEXT;
+ALTER TABLE analysis_sessions ADD COLUMN IF NOT EXISTS question_text TEXT;
+
+
+-- Local adaptive interview plans and server-validated generated questions.
+CREATE TABLE IF NOT EXISTS adaptive_practice_runs (
+ id UUID PRIMARY KEY,
+ user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ mode TEXT NOT NULL,
+ topic TEXT NOT NULL,
+ difficulty TEXT NOT NULL,
+ model TEXT NOT NULL,
+ questions JSONB NOT NULL,
+ created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS adaptive_practice_runs_user_idx ON adaptive_practice_runs(user_id,created_at DESC);

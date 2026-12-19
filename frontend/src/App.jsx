@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
 import Workspace from './Workspace.jsx'
+import Brand from './Brand.jsx'
+import { ThemeToggle } from './Theme.jsx'
 import './styles.css'
 
 const GOALS = [['interview', 'Job interviews'], ['viva', 'Viva and oral exams'], ['presentation', 'Class presentations'], ['public', 'Public speaking']]
@@ -61,14 +63,6 @@ function CoachSvg() {
   )
 }
 
-function Brand() {
-  return (
-    <div className="brand" aria-label="ConfiCoach">
-      <span className="mark" aria-hidden="true"><i /><i /><i /><i /><i /></span>
-      <span className="word">Confi<b>Coach</b></span>
-    </div>
-  )
-}
 
 function Coach() {
   const [ok, setOk] = useState(true)
@@ -286,10 +280,11 @@ export default function App() {
   }, [])
   const toLogin = () => setView('login')
   if (view === 'boot') return null
-  if (view === 'signup') return <Signup goLogin={toLogin} />
-  if (view === 'forgot') return <Forgot goLogin={toLogin} />
-  if (view === 'reset') return <Reset token={tok} goLogin={toLogin} done={() => { setFlash({ t: 'ok', m: 'Password updated. Log in with your new password.' }); setView('login') }} />
   if (view === 'app' && user) return <Workspace user={user} onOut={async () => { await api('logout', {}); setUser(null); setView('login') }} />
-  return <Login flash={flash} goSignup={() => setView('signup')} goForgot={() => setView('forgot')} onAuth={async () => { setUser(await api('me')); setView('app') }} />
+  let screen
+  if (view === 'signup') screen=<Signup goLogin={toLogin} />
+  else if (view === 'forgot') screen=<Forgot goLogin={toLogin} />
+  else if (view === 'reset') screen=<Reset token={tok} goLogin={toLogin} done={() => { setFlash({ t: 'ok', m: 'Password updated. Log in with your new password.' }); setView('login') }} />
+  else screen=<Login flash={flash} goSignup={() => setView('signup')} goForgot={() => setView('forgot')} onAuth={async () => { setUser(await api('me')); setView('app') }} />
+  return <><div className="auth-theme-control"><ThemeToggle/></div>{screen}</>
 }
-

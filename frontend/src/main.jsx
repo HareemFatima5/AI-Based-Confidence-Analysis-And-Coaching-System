@@ -1,3 +1,5 @@
 import { createRoot } from 'react-dom/client'
 import App from './App.jsx'
-createRoot(document.getElementById('root')).render(<App />)
+import { ThemeProvider } from './Theme.jsx'
+import './theme.css'
+createRoot(document.getElementById('root')).render(<ThemeProvider><App /></ThemeProvider>)

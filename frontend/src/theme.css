@@ -1,0 +1,201 @@
+/* Keep the original light mode intact. Dark mode uses a shared navy/blue palette
+   instead of inverting the screen, so video, portraits and logo remain unchanged. */
+:root {
+  color-scheme:light;
+  --theme-toggle-bg:#fff;
+  --theme-toggle-text:#223b55;
+  --theme-toggle-line:#d5e1ed;
+  --theme-toggle-hover:#eef8ff;
+}
+.theme-toggle{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 14px;min-height:44px;border:1px solid var(--theme-toggle-line);border-radius:12px;background:var(--theme-toggle-bg);color:var(--theme-toggle-text);font:700 13px Urbanist,system-ui,sans-serif!important;white-space:nowrap;cursor:pointer;flex:none;box-shadow:0 2px 8px #1022380a}
+.theme-toggle svg{flex:none}
+.theme-toggle:hover{background:var(--theme-toggle-hover);border-color:#5cbff8}
+.theme-toggle:focus-visible{outline:3px solid #5cbff8;outline-offset:3px}
+.auth-theme-control{position:fixed;z-index:10;top:14px;right:14px}
+@media(max-width:899px){
+  .phone .bar{padding-right:142px}
+  .auth-theme-control{top:12px;right:12px}
+}
+@media(max-width:520px){
+  .app-header{gap:10px;align-items:flex-start}
+  .app-header h1{overflow-wrap:anywhere}
+  .app-header .theme-toggle{padding:9px 10px;min-height:42px;gap:5px;font-size:12px!important}
+  .auth-theme-control .theme-toggle{padding:9px 10px;font-size:12px!important}
+}
+html[data-theme="dark"]{
+  color-scheme:dark;
+  --surface-page:#0b1524;
+  --surface-base:#152438;
+  --surface-raised:#1c2e44;
+  --surface-field:#101e30;
+  --surface-accent:#1b3750;
+  --surface-focus:#153048;
+  --surface-hover:#213950;
+  --border:#30465e;
+  --border-accent:#3f6c8b;
+  --ink:#edf5ff;
+  --mute:#a9bfd5;
+  --muted:#a9bfd5;
+  --subtle:#94aac0;
+  --line:var(--border);
+  --accent-text:#8ad6ff;
+  --sky:#5cbff8;
+  --sky2:#2f93d6;
+  --theme-toggle-bg:var(--surface-base);
+  --theme-toggle-text:var(--ink);
+  --theme-toggle-line:var(--border);
+  --theme-toggle-hover:var(--surface-raised);
+  --success:#83deb4;
+  --danger:#ff9ba9;
+  --warning:#f7d58f;
+}
+/* Authentication screens */
+html[data-theme="dark"] body{background:radial-gradient(ellipse at 25% 20%,#152e49,#0b1524 65%);color:var(--ink)}
+html[data-theme="dark"] body:has(.app-shell){background:var(--surface-page)}
+html[data-theme="dark"] .phone{background:var(--surface-base);border-color:var(--surface-raised);box-shadow:0 24px 80px #0007;color:var(--ink)}
+html[data-theme="dark"] .phone .sheet{background:var(--surface-base)}
+html[data-theme="dark"] .phone .cloud{background:radial-gradient(circle at 18px 26px,var(--surface-base) 19px,transparent 20px) 0 0/36px 26px repeat-x}
+html[data-theme="dark"] .phone .cloud:after{background:var(--surface-base)}
+html[data-theme="dark"] .phone .hero{background:radial-gradient(circle at 50% 75%,#3897d4 0,transparent 65%),#164d78}
+html[data-theme="dark"] .brand{background:#fff;color:#0f1a2c}
+html[data-theme="dark"] .brand b{color:#1b8fe6}
+html[data-theme="dark"] .phone .in{background:var(--surface-field);border-color:var(--border)}
+html[data-theme="dark"] .phone .in:focus-within{background:var(--surface-base);border-color:var(--sky)}
+html[data-theme="dark"] .phone .in input::placeholder{color:var(--subtle)}
+html[data-theme="dark"] .phone .btn,html[data-theme="dark"] .phone .tick{color:#102238}
+html[data-theme="dark"] .phone .link span{color:var(--accent-text)}
+html[data-theme="dark"] .phone .round,html[data-theme="dark"] .phone .opt,html[data-theme="dark"] .phone .chip{background:var(--surface-raised);color:var(--ink);border-color:var(--border)}
+html[data-theme="dark"] .phone .opt.on,html[data-theme="dark"] .phone .chip.on{background:var(--surface-accent);border-color:var(--sky);color:var(--accent-text)}
+html[data-theme="dark"] .phone .prog{background:var(--surface-raised)}
+html[data-theme="dark"] .phone .note.err{background:#492532;color:var(--danger)}
+html[data-theme="dark"] .phone .note.ok{background:#173b34;color:var(--success)}
+html[data-theme="dark"] .phone .mini,html[data-theme="dark"] .phone .nav{background:var(--surface-raised);border-color:var(--border)}
+html[data-theme="dark"] .phone .feat button{background:#eff7ff;color:#102238}
+/* All signed-in pages share the same semantic palette. */
+html[data-theme="dark"] .app-shell{
+  --ink:#edf5ff;--muted:#a9bfd5;--line:var(--border);--accent:#8ad6ff;
+  background:var(--surface-page);color:var(--ink)
+}
+html[data-theme="dark"] .sidebar{background:#101e30;border-right:1px solid #22364b}
+html[data-theme="dark"] .side-link{color:#b8cde1}
+html[data-theme="dark"] .side-link:hover,html[data-theme="dark"] .side-link.active{background:#203b54;color:#f4f9ff}
+html[data-theme="dark"] .user-mini small{color:#b1c5d9}
+html[data-theme="dark"] .app-shell .panel,
+html[data-theme="dark"] .app-shell .metric,
+html[data-theme="dark"] .app-shell .mode-card,
+html[data-theme="dark"] .app-shell .session-list,
+html[data-theme="dark"] .app-shell .session-item,
+html[data-theme="dark"] .app-shell .empty,
+html[data-theme="dark"] .app-shell .call-room,
+html[data-theme="dark"] .app-shell .interview-stage .question-card{
+  background:var(--surface-base);color:var(--ink);border-color:var(--border);box-shadow:none
+}
+html[data-theme="dark"] .app-shell .measure,
+html[data-theme="dark"] .app-shell .event,
+html[data-theme="dark"] .app-shell .progress-plot,
+html[data-theme="dark"] .app-shell .voice-options,
+html[data-theme="dark"] .app-shell .adaptive-setup,
+html[data-theme="dark"] .app-shell .content-grid>div,
+html[data-theme="dark"] .app-shell .coaching-tip,
+html[data-theme="dark"] .app-shell .contribution-card,
+html[data-theme="dark"] .app-shell .model-score-row{
+  background:var(--surface-raised);border-color:var(--border);color:var(--ink)
+}
+html[data-theme="dark"] .app-shell .welcome-card{
+  background:linear-gradient(120deg,#16334d,#162b43 75%,#21435b);border-color:var(--border-accent)
+}
+html[data-theme="dark"] .app-shell .report-top,
+html[data-theme="dark"] .app-shell .setup-info,
+html[data-theme="dark"] .app-shell .follow-up-card,
+html[data-theme="dark"] .app-shell .event-detail,
+html[data-theme="dark"] .app-shell .answer-tip,
+html[data-theme="dark"] .app-shell .exercise-target,
+html[data-theme="dark"] .app-shell .coaching-tip:first-child{
+  background:var(--surface-focus);border-color:var(--border-accent);color:var(--ink)
+}
+html[data-theme="dark"] .app-shell .exercise-box{background:var(--surface-field);border-color:var(--border)}
+html[data-theme="dark"] .app-shell .coaching-quality{background:var(--surface-raised);color:var(--muted)}
+html[data-theme="dark"] .app-shell .tag,
+html[data-theme="dark"] .app-shell .mode-icon,
+html[data-theme="dark"] .app-shell .session-icon,
+html[data-theme="dark"] .app-shell .focus-tag{background:var(--surface-accent);color:var(--accent-text);border-color:var(--border-accent)}
+html[data-theme="dark"] .app-shell .welcome-card p,
+html[data-theme="dark"] .app-shell .fine,
+html[data-theme="dark"] .app-shell .consent,
+html[data-theme="dark"] .app-shell .field-label,
+html[data-theme="dark"] .app-shell .upload-label,
+html[data-theme="dark"] .app-shell .filters label,
+html[data-theme="dark"] .app-shell .upload-label input,
+html[data-theme="dark"] .app-shell .compare-head,
+html[data-theme="dark"] .app-shell .event small,
+html[data-theme="dark"] .app-shell .call-topic,
+html[data-theme="dark"] .app-shell .call-time,
+html[data-theme="dark"] .app-shell .run-progress,
+html[data-theme="dark"] .app-shell .coaching-intro,
+html[data-theme="dark"] .app-shell .plain-finding,
+html[data-theme="dark"] .app-shell .plain-why,
+html[data-theme="dark"] .app-shell .exercise-duration,
+html[data-theme="dark"] .app-shell .review-chips,
+html[data-theme="dark"] .app-shell .evidence-details,
+html[data-theme="dark"] .app-shell .exercise-timer b,
+html[data-theme="dark"] .app-shell .model-score-row small,
+html[data-theme="dark"] .app-shell .answer-tip p,
+html[data-theme="dark"] .app-shell .interview-stage .question-card details,
+html[data-theme="dark"] .app-shell .interview-stage .question-card details p{color:var(--muted)}
+html[data-theme="dark"] .app-shell .plain-action,
+html[data-theme="dark"] .app-shell .exercise-box ol,
+html[data-theme="dark"] .app-shell .contribution-card h4,
+html[data-theme="dark"] .app-shell .feature-rank>div:first-child,
+html[data-theme="dark"] .app-shell .voice-options h3{color:var(--ink)}
+html[data-theme="dark"] .app-shell .text-action,
+html[data-theme="dark"] .app-shell .event-time,
+html[data-theme="dark"] .app-shell .coaching-mode,
+html[data-theme="dark"] .app-shell .exercise-head small,
+html[data-theme="dark"] .app-shell .exercise-collapsible,
+html[data-theme="dark"] .app-shell .technical-report>summary::after,
+html[data-theme="dark"] .app-shell .mode-card>span:last-child,
+html[data-theme="dark"] .app-shell .plan-panel .goal-copy,
+html[data-theme="dark"] .app-shell .interviewer-question .topic-line{color:var(--accent-text)}
+html[data-theme="dark"] .app-shell .file-picked{color:var(--accent-text)!important}
+html[data-theme="dark"] .app-shell .secondary,
+html[data-theme="dark"] .app-shell .mode-tabs button{background:var(--surface-raised);color:var(--ink);border-color:var(--border)}
+html[data-theme="dark"] .app-shell .secondary:hover:not(:disabled),
+html[data-theme="dark"] .app-shell .mode-tabs button:hover,
+html[data-theme="dark"] .app-shell .session-item:hover,
+html[data-theme="dark"] .app-shell .mode-card:hover{background:var(--surface-hover);border-color:var(--border-accent)}
+html[data-theme="dark"] .app-shell .mode-tabs button.selected{background:var(--surface-accent);color:var(--accent-text);border-color:#5cbff8}
+html[data-theme="dark"] .app-shell .danger,
+html[data-theme="dark"] .app-shell .error-text{color:var(--danger)!important;border-color:#794455!important}
+html[data-theme="dark"] .app-shell .status{color:var(--muted)}
+html[data-theme="dark"] .app-shell .status.completed,
+html[data-theme="dark"] .app-shell .exercise-complete{color:var(--success)}
+html[data-theme="dark"] .app-shell .status.failed{color:var(--danger)}
+html[data-theme="dark"] .app-shell .status-note{background:#362d20;border-color:#6e562f;color:var(--warning)}
+html[data-theme="dark"] .app-shell .status-note p{color:var(--warning)}
+html[data-theme="dark"] .app-shell .field-label input,
+html[data-theme="dark"] .app-shell .field-label select,
+html[data-theme="dark"] .app-shell .filters select{background:var(--surface-field);color:var(--ink);border-color:var(--border)}
+html[data-theme="dark"] .app-shell input::placeholder{color:var(--subtle)}
+html[data-theme="dark"] .app-shell input[type="checkbox"]{accent-color:#5cbff8}
+html[data-theme="dark"] .app-shell input[type="file"]::file-selector-button{color:var(--ink);background:var(--surface-raised);border:1px solid var(--border);border-radius:7px;padding:5px 9px}
+html[data-theme="dark"] .app-shell .session-item,
+html[data-theme="dark"] .app-shell .compare-table>div,
+html[data-theme="dark"] .app-shell .insights>div{border-bottom-color:var(--border);border-top-color:var(--border)}
+html[data-theme="dark"] .app-shell .run-progress i,
+html[data-theme="dark"] .app-shell .timer-track,
+html[data-theme="dark"] .app-shell .feature-bar,
+html[data-theme="dark"] .app-shell .processing-bar{background:#30485e}
+html[data-theme="dark"] .app-shell .run-progress i.filled{background:#5cbff8}
+html[data-theme="dark"] .app-shell .call-indicator{box-shadow:0 0 0 4px #274963}
+/* Constrain the original authentication grid on very narrow phones. */
+@media(max-width:519px){
+  body:has(.phone){grid-template-columns:minmax(0,1fr)}
+  #root:has(.phone),.phone,.phone .page{min-width:0;max-width:100%}
+  .phone .big{overflow-wrap:anywhere}
+}
+@media(max-width:359px){
+  .auth-theme-control .theme-toggle{width:44px;padding:0}
+  .auth-theme-control .theme-toggle span{display:none}
+  .phone .bar{padding-right:68px}
+}
+html[data-theme="dark"] .app-shell .welcome-orb{background:var(--surface-accent);color:var(--accent-text)}
